@@ -13,7 +13,7 @@ T3 Code is a TypeScript monorepo for a multi-provider coding assistant. It share
 - Windows setup and packaging notes: [Windows build guide](docs/operations/t3code-windows-build.md).
 - Backend installation and service notes: [headless backend guide](docs/user/t3-backend-guide.md).
 
-## Common commands
+## Common commands & Dev Workflow
 
 Run commands from the repository root:
 
@@ -25,6 +25,11 @@ vp run --filter @t3tools/web typecheck
 vp lint
 vp run dist:desktop:win:x64
 ```
+
+### Development vs Production Serving (`vp run dev` vs `t3 serve`)
+
+- **`vp run dev`** (or `vp run dev:web` / `vp run dev:desktop`): Starts unbundled development servers with **HMR (Hot Module Replacement)**. Source code edits reflect instantly in the browser/app without manual building. Use this for all development and testing.
+- **`t3 serve` / Production Builds (`vp run build`)**: Serves the **pre-compiled production bundle** from `dist/`. Source code edits will **not** show up live when running `t3 serve` until you re-build with `vp run build`. Use production mode only for release testing or running the final compiled artifact.
 
 For a failed Windows desktop build that needs inspection, add `--keep-stage`:
 
