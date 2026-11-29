@@ -3658,8 +3658,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) : null;
   const insertBlankImage = (color: "white" | "black") => {
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 1024;
+    canvas.width = 1600;
+    canvas.height = 1100;
     const context = canvas.getContext("2d");
     if (!context) return;
     context.fillStyle = color;

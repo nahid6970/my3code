@@ -2,8 +2,9 @@
 
 ## Latest Implementation
 
-- **Composer photo tools** — Added a hammer menu beside Attach with an Insert blank image submenu. White and black choices show literal color swatches and use the normal attachment intake, so each image can be annotated and sent like an uploaded photo.
+- **Composer photo tools** — Added a hammer menu beside Attach with an Insert blank image submenu. White and black landscape PNGs use the normal attachment intake, so each image can be annotated and sent like an uploaded photo.
 - **Photo markup** — The shared web composer lets users draw on an image, undo strokes, and save the marked PNG back into the draft attachment.
+- **Markup controls** — Added a color palette, three pen widths, and pen, line, rectangle, ellipse, and triangle tools. The editor uses its own close button so it does not overlap Save.
 
 ## Critical Context
 
