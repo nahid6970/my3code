@@ -1,23 +1,13 @@
 # Recent Handoff
 
-## 1. Project DNA (Permanent)
+## Latest Implementation
 
-T3 Code is a TypeScript monorepo with a React/Vite+ web client, Electron desktop shell, and Node-based local/headless backend, sharing contracts and UI across multiple coding-agent providers. Its goal is to provide a multi-provider coding assistant across desktop, web, and remote sessions.
+- **Photo markup** — The shared composer lets users draw on an uploaded image, undo strokes, and save the marked PNG back into the draft attachment. The attachment keeps its ID and its previous upload is released so the edited file uploads.
 
-## 2. Latest Implementation
+## Critical Context
 
-- **Context menu icons** — The web fallback and desktop menu use colored PNGs generated from the shared SVG path set. Action categories have distinct colors, destructive actions are red, and web menu icons are block-aligned with a one-pixel optical offset to center them beside labels.
-- **Settled thread bulk deletion** — The Settled shelf has Select all / Clear controls, supports existing Ctrl/Cmd-click and Shift-click selection, and exposes Delete selected for its selected threads. Bulk deletion uses the same permission checks, confirmation, per-thread deletion handling, and error toast as the context menu.
-- **Thread project reassignment** — The web and desktop thread menus can move a thread to another project in the same environment. The searchable picker is shared by the sidebar and thread header.
-  - The client dispatches `thread.change-project`; the server updates the persisted thread projection and emits `thread.project-changed`.
-  - The MCP `t3_thread_organize` tool also supports `change_project` with `targetProjectId`.
-  - The client projection reducer handles `thread.project-changed` so the open thread reflects the new project.
-- **Documentation organization** — `dev.md` is the maintainer entry point, `recent.md` holds the latest handoff, and [docs/markdown-map.md](docs/markdown-map.md) explains where durable documentation belongs. The Windows build and headless backend guides now live under `docs/operations/` and `docs/user/` respectively.
+The markup editor lives in `apps/web/src/components/chat/ImageMarkupEditor.tsx` and is rendered by `ComposerAttachmentStrip.tsx`; its draft replacement method is in `composerDraftStore.ts`. These shared web components also cover desktop.
 
-## 3. Critical Context
+## Pending Task
 
-The server projection store must persist `thread.project-changed` alongside the other thread update events. The sidebar and open-thread projections both need to apply the change or the thread may remain listed in its old project or leave the open view stale. Settled shelf selection is scoped to the loaded `settledThreads` collection. Context menu SVG paths and their semantic colors live together in `contextMenuFallback.ts`.
-
-## 4. Pending Task
-
-Check whether the settled shelf should offer pagination-wide selection when older settled threads are loaded incrementally.
+Run the web and mobile surface review for photo markup and decide whether mobile should gain the same editor.

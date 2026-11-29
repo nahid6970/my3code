@@ -890,6 +890,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const addComposerDraftImages = useComposerDraftStore((store) => store.addImages);
   const removeComposerDraftImage = useComposerDraftStore((store) => store.removeImage);
+  const replaceComposerDraftImage = useComposerDraftStore((store) => store.replaceImage);
   const addComposerDraftFiles = useComposerDraftStore((store) => store.addFiles);
   const removeComposerDraftFile = useComposerDraftStore((store) => store.removeFile);
   const insertComposerDraftTerminalContext = useComposerDraftStore(
@@ -1386,6 +1387,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (questionAttachmentTarget && activePendingIsResponding) return;
     releaseAttachmentUpload(imageId);
     removeComposerDraftImage(attachmentDraftTarget, imageId);
+  };
+
+  const saveImageMarkup = (imageId: string, file: File) => {
+    const previous = composerImagesRef.current.find((image) => image.id === imageId);
+    if (!previous) return;
+    releaseAttachmentUpload(imageId);
+    if (previous.previewUrl.startsWith("blob:")) URL.revokeObjectURL(previous.previewUrl);
+    replaceComposerDraftImage(attachmentDraftTarget, imageId, {
+      ...previous,
+      file,
+      name: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      previewUrl: URL.createObjectURL(file),
+    });
   };
 
   const removeComposerFileFromDraft = (fileId: string) => {
@@ -3620,6 +3636,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onExpandImage={onExpandImage}
         onFileOpen={onFileOpen}
         onRemoveImage={removeComposerImage}
+        onSaveMarkup={saveImageMarkup}
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;

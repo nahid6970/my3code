@@ -7,8 +7,8 @@ import type {
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { T, useGT, useMessages } from "gt-react";
-import { CircleAlertIcon, ImageIcon, PaperclipIcon, PlayIcon, XIcon } from "lucide-react";
-import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
+import { CircleAlertIcon, ImageIcon, PaperclipIcon, PencilIcon, PlayIcon, XIcon } from "lucide-react";
+import { type ComponentProps, type Ref, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type ComposerFileAttachment,
@@ -51,6 +51,7 @@ import {
 } from "./SnapShotAttachmentDetails";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ImageMarkupEditor } from "./ImageMarkupEditor";
 
 function ComposerAttachmentUploadProgress({
   id,
@@ -157,6 +158,7 @@ export function ComposerAttachmentMediaRow({
   onCopySnapshot,
   onFileOpen,
   onRemoveImage,
+  onSaveMarkup,
   onRemoveFile,
 }: {
   readonly images: ReadonlyArray<ComposerImageAttachment>;
@@ -177,11 +179,13 @@ export function ComposerAttachmentMediaRow({
   readonly onExpandImage: (preview: ExpandedImagePreview) => void;
   readonly onFileOpen: (attachment: ChatFileAttachment) => void;
   readonly onRemoveImage: (imageId: string) => void;
+  readonly onSaveMarkup: (imageId: string, file: File) => void;
   readonly onRemoveFile: (fileId: string) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
+  const [markupImage, setMarkupImage] = useState<ComposerImageAttachment | null>(null);
   const pendingSnapShotIdSet = new Set(pendingSnapShotIds);
   const nonPersistedImageIdSet = new Set(nonPersistedImageIds);
   return (
@@ -340,6 +344,17 @@ export function ComposerAttachmentMediaRow({
                   <XIcon />
                 </Button>
               </span>
+              {ready && !snapShotAnimationPending && (
+                <Button
+                  variant="overlay"
+                  size="icon-xs"
+                  className="absolute bottom-1 right-1"
+                  aria-label={gt("Mark up {name}", { name: image.name })}
+                  onClick={() => setMarkupImage(ready)}
+                >
+                  <PencilIcon />
+                </Button>
+              )}
             </SnapShotAttachmentFrame>
           );
         })
@@ -432,6 +447,14 @@ export function ComposerAttachmentMediaRow({
           </div>
         );
       })}
+      <ImageMarkupEditor
+        image={markupImage}
+        onClose={() => setMarkupImage(null)}
+        onSave={(file) => {
+          if (markupImage) onSaveMarkup(markupImage.id, file);
+          setMarkupImage(null);
+        }}
+      />
     </div>
   );
 }

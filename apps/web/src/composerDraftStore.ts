@@ -681,6 +681,7 @@ interface ComposerDraftStoreState {
     interactionMode: ProviderInteractionMode | null | undefined,
   ) => void;
   addImage: (threadRef: ComposerThreadTarget, image: ComposerImageAttachment) => boolean;
+  replaceImage: (threadRef: ComposerThreadTarget, imageId: string, image: ComposerImageAttachment) => void;
   addImages: (
     threadRef: ComposerThreadTarget,
     images: ComposerImageAttachment[],
@@ -3626,6 +3627,18 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             [image],
           );
           return acceptedIds.includes(image.id);
+        },
+        replaceImage: (threadRef, imageId, image) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef);
+          if (!threadKey) return;
+          set((state) => {
+            const draft = state.draftsByThreadKey[threadKey];
+            if (!draft) return state;
+            const images = draft.images.map((candidate) => candidate.id === imageId ? image : candidate);
+            return images.every((candidate, index) => candidate === draft.images[index])
+              ? state
+              : { draftsByThreadKey: { ...state.draftsByThreadKey, [threadKey]: { ...draft, images } } };
+          });
         },
         addImages: (threadRef, images, options) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
