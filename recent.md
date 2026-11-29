@@ -2,12 +2,13 @@
 
 ## Latest Implementation
 
-- **Photo markup** — The shared composer lets users draw on an uploaded image, undo strokes, and save the marked PNG back into the draft attachment. The attachment keeps its ID and its previous upload is released so the edited file uploads.
+- **Composer photo tools** — Added a tools menu beside Attach with blank white and black PNG options. Each image goes through the normal attachment intake, so it can be annotated and sent like an uploaded photo.
+- **Photo markup** — The shared web composer lets users draw on an image, undo strokes, and save the marked PNG back into the draft attachment.
 
 ## Critical Context
 
-The markup editor lives in `apps/web/src/components/chat/ImageMarkupEditor.tsx` and is rendered by `ComposerAttachmentStrip.tsx`; its draft replacement method is in `composerDraftStore.ts`. These shared web components also cover desktop.
+The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
 
 ## Pending Task
 
-Run the web and mobile surface review for photo markup and decide whether mobile should gain the same editor.
+Run an integrated composer walkthrough once a dev server can be started against isolated `.t3` state; confirm whether native mobile should support these tools too.
