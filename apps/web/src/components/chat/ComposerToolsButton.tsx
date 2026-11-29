@@ -1,8 +1,16 @@
 import { useGT } from "gt-react";
-import { HammerIcon, SquareIcon } from "lucide-react";
+import { HammerIcon, ImagePlusIcon } from "lucide-react";
 
 import { Button } from "../ui/button";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
 import { useComposerMenuProps } from "./composerEventScope";
 
 export function ComposerToolsButton({
@@ -28,12 +36,21 @@ export function ComposerToolsButton({
         <HammerIcon aria-hidden="true" />
       </MenuTrigger>
       <MenuPopup align="start" side="top" {...floatingLayerProps}>
-        <MenuItem onClick={() => onInsertBlankImage("white")}>
-          <SquareIcon />{gt("Blank white image")}
-        </MenuItem>
-        <MenuItem onClick={() => onInsertBlankImage("black")}>
-          <SquareIcon className="fill-current" />{gt("Blank black image")}
-        </MenuItem>
+        <MenuSub>
+          <MenuSubTrigger>
+            <ImagePlusIcon />{gt("Insert blank image")}
+          </MenuSubTrigger>
+          <MenuSubPopup>
+            <MenuItem onClick={() => onInsertBlankImage("white")}>
+              <span aria-hidden="true" className="size-3.5 rounded-sm border border-border bg-white" />
+              {gt("Blank white image")}
+            </MenuItem>
+            <MenuItem onClick={() => onInsertBlankImage("black")}>
+              <span aria-hidden="true" className="size-3.5 rounded-sm border border-border bg-black" />
+              {gt("Blank black image")}
+            </MenuItem>
+          </MenuSubPopup>
+        </MenuSub>
       </MenuPopup>
     </Menu>
   );
