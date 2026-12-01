@@ -309,6 +309,7 @@ export function ComposerControlsBar(props: {
         <CodexUsageIndicator />
         <KiroUsageIndicator
           environmentId={environmentId}
+          showWhenUnconfigured={selectedProvider === "kiro"}
           {...(selectedProvider === "kiro" ? { preferredInstanceId: selectedInstanceId } : {})}
         />
       </>

@@ -228,6 +228,7 @@ import {
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerToolsButton } from "./ComposerToolsButton";
+import { ComposerProjectExplorerButton } from "./ComposerProjectExplorerButton";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
@@ -3674,6 +3675,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     <>
       <ComposerAttachButton onOpenPicker={() => composerAttachInputRef.current?.click()} />
       <ComposerToolsButton onInsertBlankImage={insertBlankImage} />
+      <ComposerProjectExplorerButton environmentId={environmentId} cwd={gitCwd} />
     </>
   ) : null;
   return (

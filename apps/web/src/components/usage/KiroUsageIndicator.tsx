@@ -14,9 +14,11 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export function KiroUsageIndicator({
   environmentId,
   preferredInstanceId,
+  showWhenUnconfigured = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly preferredInstanceId?: ProviderInstanceId;
+  readonly showWhenUnconfigured?: boolean;
 }) {
   const gt = useGT();
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -53,18 +55,28 @@ export function KiroUsageIndicator({
     if (!settingsHydrated || !instanceId) return;
     refresh();
     const interval = globalThis.setInterval(refresh, refreshIntervalSeconds * 1_000);
-    return () => globalThis.clearInterval(interval);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      globalThis.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [environmentId, instanceId, refreshIntervalSeconds, settingsHydrated]);
 
-  if (!window) return null;
-  const remaining = remainingPercent(window);
-  const resetsIn = formatResetsIn(window, Date.now());
+  if (!provider && !showWhenUnconfigured) return null;
+  const remaining = window ? remainingPercent(window) : undefined;
+  const resetsIn = window ? formatResetsIn(window, Date.now()) : null;
   const accountLabel = provider?.auth.email ?? provider?.auth.label;
+  const unavailableMessage = usage?.unavailable?.message;
+  const displayValue = remaining === undefined ? (usage ? "—" : "…") : `${remaining}%`;
   return (
     <SharedTooltipTrigger
       render={
         <span
-          aria-label={gt("Kiro usage: {remaining}% remaining", { remaining })}
+          aria-label={
+            remaining === undefined
+              ? gt("Kiro usage")
+              : gt("Kiro usage: {remaining}% remaining", { remaining })
+          }
           className="inline-flex h-6 shrink-0 cursor-default items-center rounded-sm border border-violet-400/35 bg-violet-500/[0.08] px-1.5 text-[0.68rem] leading-none whitespace-nowrap text-violet-300"
           role="img"
           tabIndex={0}
@@ -74,15 +86,23 @@ export function KiroUsageIndicator({
         <div className="flex min-w-40 flex-col gap-1 text-xs">
           <span className="font-medium text-foreground">{gt("Kiro usage")}</span>
           {accountLabel ? <span className="text-muted-foreground">{accountLabel}</span> : null}
-          <span className="text-muted-foreground">{window.label}</span>
-          <span className="flex justify-between gap-4 whitespace-nowrap text-muted-foreground">
-            <span>{gt("{remaining}% left", { remaining })}</span>
-            {resetsIn ? <span className="text-right tabular-nums">{resetsIn}</span> : null}
-          </span>
+          {window ? (
+            <>
+              <span className="text-muted-foreground">{window.label}</span>
+              <span className="flex justify-between gap-4 whitespace-nowrap text-muted-foreground">
+                <span>{gt("{remaining}% left", { remaining: remainingPercent(window) })}</span>
+                {resetsIn ? <span className="text-right tabular-nums">{resetsIn}</span> : null}
+              </span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">
+              {unavailableMessage ?? (usage ? "—" : "…")}
+            </span>
+          )}
         </div>
       }
     >
-      {remaining}%
+      {displayValue}
     </SharedTooltipTrigger>
   );
 }
