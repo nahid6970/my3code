@@ -306,8 +306,8 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     const { snapshot } = yield* Ref.get(snapshotStateRef);
     if (
       !snapshot.enabled ||
-      !snapshot.usageLimits ||
-      snapshot.usageLimits.unavailable?.reason === "unsupported"
+      (!input.checkUsageLimits &&
+        (!snapshot.usageLimits || snapshot.usageLimits.unavailable?.reason === "unsupported"))
     )
       return;
     // An in-flight refresh may have read cached usage, so one refresh waits behind it.
@@ -324,7 +324,26 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
                     Effect.andThen(input.invalidateUsageCache ?? Effect.void),
                     Effect.andThen(input.getSettings),
                     Effect.flatMap((settings) =>
-                      applySnapshotBase(settings, { forceRefresh: true }),
+                      input.checkUsageLimits
+                        ? input.checkUsageLimits.pipe(
+                            Effect.flatMap((probed) =>
+                              Ref.modify(snapshotStateRef, (state) => {
+                                const usageLimits = resolveUsageLimitsAfterProbe({
+                                  published: state.snapshot.usageLimits,
+                                  probed,
+                                });
+                                const snapshot = withUsageLimits(state.snapshot, usageLimits);
+                                return [
+                                  snapshot,
+                                  { ...state, snapshot },
+                                ] as const;
+                              }),
+                            ),
+                            Effect.flatMap((updated) =>
+                              PubSub.publish(changesPubSub, updated).pipe(Effect.asVoid),
+                            ),
+                          )
+                        : applySnapshotBase(settings, { forceRefresh: true }).pipe(Effect.asVoid),
                     ),
                   ),
                 ),

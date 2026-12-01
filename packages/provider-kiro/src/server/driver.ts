@@ -29,6 +29,7 @@ import {
   buildInitialKiroProviderSnapshot,
   checkKiroProviderStatus,
   kiroDefaultModelId,
+  readKiroUsageLimits,
 } from "./status.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("kiro");
@@ -114,6 +115,9 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
         Effect.map(stampIdentity),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Effect.provideService(SecureRandom.SecureRandom, crypto),
+      ),
+      checkUsageLimits: readKiroUsageLimits(effectiveConfig, processEnv).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       ),
     }).pipe(
       Effect.mapError(

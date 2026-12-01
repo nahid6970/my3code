@@ -1,6 +1,8 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
+import { makeUnavailableUsageLimits, makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import {
   type ModelCapabilities,
+  type ServerProviderUsageLimits,
   ProviderDriverKind,
   type ProviderOptionDescriptor,
   type ServerProviderAuth,
@@ -56,6 +58,7 @@ const KIRO_BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
 ];
 const KIRO_API_KEY_ENV = "KIRO_API_KEY";
 const VERSION_PROBE_TIMEOUT_MS = 10_000;
+const USAGE_PROBE_TIMEOUT_MS = 30_000;
 
 /**
  * The agent picker is not a model trait, but the composer reads options per
@@ -124,6 +127,55 @@ const runKiroCli = Effect.fn("KiroProvider.runKiroCli")(function* (
       shell: spawnCommand.shell,
     }),
   );
+});
+
+export const readKiroUsageLimits = Effect.fn("KiroProvider.readUsageLimits")(function* (
+  settings: KiroSettings,
+  environment: NodeJS.ProcessEnv,
+): Effect.fn.Return<ServerProviderUsageLimits, never, ChildProcessSpawner.ChildProcessSpawner> {
+  const checkedAt = DateTime.formatIso(yield* DateTime.now);
+  const failure = (message: string) =>
+    makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed", message });
+  const result = yield* runKiroCli(
+    settings,
+    ["chat", "--no-interactive", "--v2", "/usage"],
+    providerProbeEnvironment(environment),
+  ).pipe(
+    Effect.timeoutOption(
+      resolveProviderProbeTimeoutMs("kiro", USAGE_PROBE_TIMEOUT_MS, environment),
+    ),
+    Effect.result,
+  );
+  if (Result.isFailure(result) || Option.isNone(result.success)) {
+    return failure("Kiro CLI could not read subscription usage. Check that it is signed in.");
+  }
+  const output = result.success.value;
+  if (output.code !== 0) {
+    return failure("Kiro CLI could not read subscription usage. Check that it is signed in.");
+  }
+  const match = output.stdout.match(
+    /Credits\s*\(\s*([\d,]+(?:\.\d+)?)\s+of\s+([\d,]+(?:\.\d+)?)\s+covered in plan\s*\)\s*,\s*([\d.]+)%/i,
+  );
+  if (!match) return failure("Kiro CLI returned an unrecognized usage format.");
+  const usedPercent = Math.max(0, Math.min(100, Number(match[3])));
+  const resetDate = output.stdout.match(/resets\s+on\s+(\d{4}-\d{2}-\d{2})/i)?.[1];
+  const resetsAt = resetDate
+    ? Option.getOrUndefined(DateTime.make(`${resetDate}T00:00:00.000Z`))
+    : undefined;
+  return makeUsageLimits({
+    checkedAt,
+    windows: [
+      {
+        id: "monthly-credits",
+        kind: "monthly",
+        label: `Monthly credits (${match[1]} / ${match[2]})`,
+        usedPercent,
+        ...(resetsAt
+          ? { resetsAt: DateTime.formatIso(resetsAt) }
+          : {}),
+      },
+    ],
+  });
 });
 
 const KiroWhoami = Schema.fromJsonString(

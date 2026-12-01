@@ -517,6 +517,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset wake recover continue")],
   },
   {
+    id: "kiro-usage-refresh-interval",
+    title: msg("Kiro usage refresh interval"),
+    to: "/settings/threads",
+    searchTerms: [msg("Kiro quota credits usage refresh seconds interval")],
+  },
+  {
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
     to: "/settings/threads",

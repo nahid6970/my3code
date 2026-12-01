@@ -28,6 +28,7 @@ import { ComposerReasoningControl, ComposerPickerFooter } from "./ComposerModelE
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 import { CodexUsageIndicator } from "../usage/CodexUsageIndicator";
+import { KiroUsageIndicator } from "../usage/KiroUsageIndicator";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -260,7 +261,6 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
-      <CodexUsageIndicator />
 
       <>
         {restingBlockDefs.map((def, index) => {
@@ -306,6 +306,10 @@ export function ComposerControlsBar(props: {
             onRuntimeModeChange={handleRuntimeModeChange}
           />
         </div>
+        <CodexUsageIndicator />
+        {selectedProvider === "kiro" ? (
+          <KiroUsageIndicator environmentId={environmentId} instanceId={selectedInstanceId} />
+        ) : null}
       </>
     </>
   );

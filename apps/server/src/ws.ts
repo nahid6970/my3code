@@ -2602,6 +2602,14 @@ export const layerWsRpc = (
         [WS_METHODS.serverRefreshProviders]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
+            if (input.refreshUsageOnly === true) {
+              return {
+                providers:
+                  input.instanceId === undefined
+                    ? []
+                    : yield* providerRegistry.refreshInstanceUsage(input.instanceId),
+              };
+            }
             if (input.modelCatalogOnly === true) {
               yield* providerRegistry.refreshModelCatalog;
               return { providers: [] };
