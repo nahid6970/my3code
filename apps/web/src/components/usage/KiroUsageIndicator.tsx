@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { remainingPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 
 import { useClientSettings, useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -51,7 +52,7 @@ export function KiroUsageIndicator({
   }, [environmentId, instanceId, refreshIntervalSeconds, settingsHydrated]);
 
   if (!window) return null;
-  const remaining = Math.round(100 - window.usedPercent);
+  const remaining = remainingPercent(window);
   const resetsIn = formatResetsIn(window, Date.now());
   const accountLabel = provider?.auth.email ?? provider?.auth.label;
   return (
