@@ -71,6 +71,7 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { KiroUsageRefreshSetting } from "./KiroUsageRefreshSetting";
+import { ReopenLastActiveThreadSetting } from "./ReopenLastActiveThreadSetting";
 import { SnoozePresetsRow } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
@@ -2049,6 +2050,9 @@ export function ThreadsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsSection id="startup" title={gt("Startup")}>
+        <ReopenLastActiveThreadSetting />
+      </SettingsSection>
       <SettingsSection id="new-projects" title={gt("New projects")}>
         <SettingsRow
           serverScoped

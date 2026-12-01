@@ -444,6 +444,9 @@ export const ClientSettingsSchema = Schema.Struct({
   kiroUsageRefreshIntervalSeconds: KiroUsageRefreshIntervalSeconds.pipe(
     Schema.withDecodingDefault(Effect.succeed(60 as const)),
   ),
+  reopenLastActiveThreadOnLaunch: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   loadBalancingWeights: LoadBalancingWeights.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   appearanceContrast: AppearanceContrast.pipe(
@@ -2155,6 +2158,7 @@ export const ClientSettingsPatch = Schema.Struct({
   htmlPreviewWidth: Schema.optionalKey(HtmlPreviewWidth),
   effortDisplay: Schema.optionalKey(EffortDisplay),
   kiroUsageRefreshIntervalSeconds: Schema.optionalKey(KiroUsageRefreshIntervalSeconds),
+  reopenLastActiveThreadOnLaunch: Schema.optionalKey(Schema.Boolean),
   loadBalancingEnabled: Schema.optionalKey(Schema.Boolean),
   loadBalancingWeights: Schema.optionalKey(LoadBalancingWeights),
   appearanceContrast: Schema.optionalKey(AppearanceContrast),

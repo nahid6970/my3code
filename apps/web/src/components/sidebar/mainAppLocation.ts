@@ -28,10 +28,55 @@ let appModalReturnHref: string | null = null;
 let appModalReturnHistoryIndex: number | null = null;
 let appModalReturnThreadTarget: ThreadRouteTarget | null = null;
 let initialHistoryIndex = 0;
+let startupRestoreEligible = false;
+let startupRestoreClaimed = false;
+const LAST_ACTIVE_THREAD_STORAGE_KEY = "t3-last-active-thread";
+
+export function claimStartupThreadRestore(): boolean {
+  if (startupRestoreClaimed) return false;
+  startupRestoreClaimed = true;
+  return startupRestoreEligible;
+}
+
+function rememberLastActiveThread(environmentId: string, threadId: string): void {
+  try {
+    window.localStorage.setItem(
+      LAST_ACTIVE_THREAD_STORAGE_KEY,
+      JSON.stringify({ environmentId, threadId }),
+    );
+  } catch {
+    // Storage may be unavailable in private browsing or a locked-down webview.
+  }
+}
+
+export function readLastActiveThreadHref(): string | null {
+  try {
+    const stored = window.localStorage.getItem(LAST_ACTIVE_THREAD_STORAGE_KEY);
+    if (stored === null) return null;
+    const value: unknown = JSON.parse(stored);
+    if (
+      typeof value !== "object" ||
+      value === null ||
+      !("environmentId" in value) ||
+      typeof value.environmentId !== "string" ||
+      value.environmentId.length === 0 ||
+      !("threadId" in value) ||
+      typeof value.threadId !== "string" ||
+      value.threadId.length === 0
+    ) {
+      return null;
+    }
+    return `/${encodeURIComponent(value.environmentId)}/${encodeURIComponent(value.threadId)}`;
+  } catch {
+    return null;
+  }
+}
 
 /** Remembers where Settings, Usage, and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
   initialHistoryIndex = router.state.location.state.__TSR_index;
+  startupRestoreEligible = router.state.location.pathname === "/";
+  startupRestoreClaimed = false;
   const record = () => {
     const { pathname } = router.state.location;
     if (isAppModalPage(pathname) || SHELL_LESS_PATHS.has(pathname)) return;
@@ -43,6 +88,12 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
     appModalReturnThreadTarget = resolveThreadRouteTarget(
       router.state.matches.at(-1)?.params ?? {},
     );
+    if (appModalReturnThreadTarget?.kind === "server") {
+      rememberLastActiveThread(
+        appModalReturnThreadTarget.threadRef.environmentId,
+        appModalReturnThreadTarget.threadRef.threadId,
+      );
+    }
     if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
   };
   record();

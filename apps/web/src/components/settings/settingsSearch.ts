@@ -517,6 +517,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset wake recover continue")],
   },
   {
+    id: "reopen-last-active-thread",
+    title: msg("Reopen last active thread on launch"),
+    to: "/settings/threads",
+    searchTerms: [msg("startup reopen restore last thread conversation recent launch")],
+  },
+  {
     id: "kiro-usage-refresh-interval",
     title: msg("Kiro usage refresh interval"),
     to: "/settings/threads",

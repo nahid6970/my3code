@@ -13099,4 +13099,19 @@
   "f919af86f4d3accf": "Codex usage",
   "8b41dfec8efec008": "Kiro usage: {remaining}% remaining",
   "7e7d2071833b04be": "Kiro usage"
+,
+  "8c6cd38bb5eb8878": "Open the last thread you viewed when T3 Code starts on this device.",
+  "887b9d4ef4e192eb": "Reopen last active thread on launch",
+  "dfd2ec0b442edb19": "startup reopen restore last thread conversation recent launch"
+,
+  "8c9cb890056dbc1b": "Move thread to project",
+  "3a16e63273d7d383": "Projects",
+  "fb4f83d7d02aebc2": "No other projects available",
+  "599ad83173ef7607": "Move",
+  "81e970ec32df90c6": "Failed to move thread",
+  "5d0c71caa8f328b0": "Clear",
+  "5965b96c7e7ec5f9": "Move to project…",
+  "522b5f0eff2a675f": "Thread moved successfully",
+  "94eee780c2645d23": "Startup",
+  "1caf8de32e9f9aee": "Kiro quota credits usage refresh seconds interval"
 }
