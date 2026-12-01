@@ -68,12 +68,10 @@ export function KiroUsageIndicator({
         <div className="flex min-w-40 flex-col gap-1 text-xs">
           <span className="font-medium text-foreground">{gt("Kiro usage")}</span>
           {accountLabel ? <span className="text-muted-foreground">{accountLabel}</span> : null}
-          <span className="flex justify-between gap-4 text-muted-foreground">
-            <span>{window.label}</span>
-            <span className="text-right tabular-nums">
-              {gt("{remaining}% left", { remaining })}
-              {resetsIn ? ` · ${resetsIn}` : ""}
-            </span>
+          <span className="text-muted-foreground">{window.label}</span>
+          <span className="flex justify-between gap-4 whitespace-nowrap text-muted-foreground">
+            <span>{gt("{remaining}% left", { remaining })}</span>
+            {resetsIn ? <span className="text-right tabular-nums">{resetsIn}</span> : null}
           </span>
         </div>
       }
