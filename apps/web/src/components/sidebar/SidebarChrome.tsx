@@ -335,7 +335,6 @@ const CodexUsageIndicator = memo(function CodexUsageIndicator() {
         remaining: window.remainingPercent,
       })}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-400" />
       {window.remainingPercent}%
     </span>
   );
