@@ -307,9 +307,10 @@ export function ComposerControlsBar(props: {
           />
         </div>
         <CodexUsageIndicator />
-        {selectedProvider === "kiro" ? (
-          <KiroUsageIndicator environmentId={environmentId} instanceId={selectedInstanceId} />
-        ) : null}
+        <KiroUsageIndicator
+          environmentId={environmentId}
+          {...(selectedProvider === "kiro" ? { preferredInstanceId: selectedInstanceId } : {})}
+        />
       </>
     </>
   );

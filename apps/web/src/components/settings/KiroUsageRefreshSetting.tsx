@@ -23,7 +23,7 @@ export function KiroUsageRefreshSetting() {
       title={title}
       devicePreference
       description={gt(
-        "How often T3 checks Kiro CLI usage while a Kiro model is selected. The check runs on the machine hosting the Kiro provider.",
+        "How often T3 checks Kiro CLI usage while chat is open. The check runs on the machine hosting the Kiro provider.",
       )}
       control={
         <Select

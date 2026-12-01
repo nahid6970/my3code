@@ -13017,18 +13017,15 @@
   "4e9b4d19a7406c25": "Pen width",
   "48d0ac19e28c9ea5": "{width}px",
   "cfa1fc62923d3d32": "Drawing tool",
-  "b7f949de6cbb8cfa": "How often T3 checks Kiro CLI usage while a Kiro model is selected. The check runs on the machine hosting the Kiro provider.",
   "dd95e4b6e5a5b543": "Kiro usage refresh interval",
   "813012c49073719f": "{seconds} seconds",
   "87d37e2043e0dd97": "Codex usage: {remaining}% remaining",
   "f919af86f4d3accf": "Codex usage",
   "8b41dfec8efec008": "Kiro usage: {remaining}% remaining",
-  "7e7d2071833b04be": "Kiro usage"
-,
+  "7e7d2071833b04be": "Kiro usage",
   "8c6cd38bb5eb8878": "Open the last thread you viewed when T3 Code starts on this device.",
   "887b9d4ef4e192eb": "Reopen last active thread on launch",
-  "dfd2ec0b442edb19": "startup reopen restore last thread conversation recent launch"
-,
+  "dfd2ec0b442edb19": "startup reopen restore last thread conversation recent launch",
   "8c9cb890056dbc1b": "Move thread to project",
   "3a16e63273d7d383": "Projects",
   "fb4f83d7d02aebc2": "No other projects available",
@@ -13038,5 +13035,6 @@
   "5965b96c7e7ec5f9": "Move to project…",
   "522b5f0eff2a675f": "Thread moved successfully",
   "94eee780c2645d23": "Startup",
-  "1caf8de32e9f9aee": "Kiro quota credits usage refresh seconds interval"
+  "1caf8de32e9f9aee": "Kiro quota credits usage refresh seconds interval",
+  "504f4c83e2f730e6": "How often T3 checks Kiro CLI usage while chat is open. The check runs on the machine hosting the Kiro provider."
 }

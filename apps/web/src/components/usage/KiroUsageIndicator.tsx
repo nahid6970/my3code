@@ -13,10 +13,10 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function KiroUsageIndicator({
   environmentId,
-  instanceId,
+  preferredInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
+  readonly preferredInstanceId?: ProviderInstanceId;
 }) {
   const gt = useGT();
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -27,14 +27,19 @@ export function KiroUsageIndicator({
   );
   const settingsHydrated = useClientSettingsHydrated();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const provider = presentations
+  const kiroProviders = presentations
     .get(environmentId)
-    ?.serverConfig?.providers.find((entry) => entry.instanceId === instanceId);
+    ?.serverConfig?.providers.filter((entry) => entry.driver === "kiro");
+  const provider =
+    kiroProviders?.find((entry) => entry.instanceId === preferredInstanceId) ??
+    kiroProviders?.find((entry) => (entry.usageLimits?.windows.length ?? 0) > 0) ??
+    kiroProviders?.[0];
+  const instanceId = provider?.instanceId;
   const usage = provider?.usageLimits;
   const window = usage?.windows[0];
   const inFlight = useRef(false);
   const refresh = useEffectEvent(() => {
-    if (inFlight.current || document.visibilityState !== "visible") return;
+    if (!instanceId || inFlight.current || document.visibilityState !== "visible") return;
     inFlight.current = true;
     void refreshProviders({ environmentId, input: { instanceId, refreshUsageOnly: true } })
       .catch(() => undefined)
@@ -43,9 +48,9 @@ export function KiroUsageIndicator({
       });
   });
 
-  // Usage is polled only while the selected provider is Kiro and this chat is visible.
+  // Keep the Kiro snapshot fresh while the chat is visible, whichever model is selected.
   useEffect(() => {
-    if (!settingsHydrated) return;
+    if (!settingsHydrated || !instanceId) return;
     refresh();
     const interval = globalThis.setInterval(refresh, refreshIntervalSeconds * 1_000);
     return () => globalThis.clearInterval(interval);
