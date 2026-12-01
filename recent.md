@@ -2,7 +2,7 @@
 
 ## Latest Implementation
 
-- **Project file manager shortcut** — Added a composer button beside Composer tools that opens the current project directory in the host file manager when the environment supports that action.
+- **Project file manager shortcut** — Added a folder icon beside Composer tools that opens the current project in the host file manager through T3's existing open-in-file-manager action.
 - **Provider quota indicators** — The chat composer shows Codex usage and, when a Kiro provider is configured, Kiro usage after reasoning controls regardless of the selected model. Kiro usage comes from `kiro-cli chat --no-interactive --v2 /usage` on the provider host and refreshes at the device's configured interval.
 - **Startup thread restore** — Added a device setting to reopen the last active server thread when the app starts at Home. The saved thread is restored before the default new-thread draft is created.
 - **Composer photo tools** — Added a hammer menu beside Attach with an Insert blank image submenu. White and black landscape PNGs use the normal attachment intake, so each image can be annotated and sent like an uploaded photo.
@@ -11,7 +11,7 @@
 
 ## Critical Context
 
-The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager action is in `ComposerProjectExplorerButton.tsx` and uses the server's file-manager capability. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
+The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager button uses the same `shellEnvironment.openInEditor` command as `OpenInPicker.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
 
 ## Pending Task
 

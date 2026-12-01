@@ -3,15 +3,15 @@ import { useGT } from "gt-react";
 import { FileExplorerIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { useRemoteOpenResolution } from "../../remoteOpen";
+import { useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
-import { useEnvironmentScope } from "../../state/session";
-import { useRemoteOpenResolution } from "../../remoteOpen";
+import { useAtomCommand } from "../../state/use-atom-command";
 
 export function ComposerProjectExplorerButton({
-  environmentId,
   cwd,
+  environmentId,
 }: {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
@@ -20,14 +20,12 @@ export function ComposerProjectExplorerButton({
   const remote = useRemoteOpenResolution(environmentId);
   const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const openInEditor = useAtomCommand(shellEnvironment.openInEditor, "open project in file manager");
-
+  const openInEditor = useAtomCommand(shellEnvironment.openInEditor, "open in editor");
   if (
     !cwd ||
     remote.state.mode !== "local-exec" ||
     !canOperateHost ||
-    serverConfig?.shellRevealInFileManager !== true ||
-    !serverConfig.availableEditors.includes("file-manager")
+    !serverConfig?.availableEditors.includes("file-manager")
   ) {
     return null;
   }
@@ -42,7 +40,7 @@ export function ComposerProjectExplorerButton({
       onClick={() =>
         openInEditor({
           environmentId,
-          input: { cwd, editor: "file-manager", reveal: true },
+          input: { cwd, editor: "file-manager" },
         })
       }
     >
