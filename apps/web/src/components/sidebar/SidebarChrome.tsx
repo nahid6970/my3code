@@ -35,8 +35,6 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
-import { collectLimitAccounts, collectLimitPools } from "@t3tools/shared/usageLimits";
-import { environmentPresentations } from "../../state/presentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -306,37 +304,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt("Usage")}
             onClick={handleUsageClick}
           />
-          <CodexUsageIndicator />
         </>
       )}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
     </SidebarMenu>
-  );
-});
-
-const CodexUsageIndicator = memo(function CodexUsageIndicator() {
-  const gt = useGT();
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const codex = collectLimitPools(collectLimitAccounts(presentations), Date.now()).find(
-    (pool) => pool.driver === "codex",
-  );
-  const window = codex?.windows[0];
-  if (!window) return null;
-  const label = gt("Codex usage: {remaining}% remaining", {
-    remaining: window.remainingPercent,
-  });
-  return (
-    <span
-      aria-label={label}
-      className="inline-flex h-6 items-center gap-1 rounded-sm border border-emerald-500/30 bg-emerald-500/[0.07] px-1.5 text-[0.68rem] leading-none whitespace-nowrap text-emerald-300"
-      title={gt("Codex {window}: {remaining}% remaining", {
-        window: window.label,
-        remaining: window.remainingPercent,
-      })}
-    >
-      {window.remainingPercent}%
-    </span>
   );
 });
 

@@ -27,6 +27,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { ComposerReasoningControl, ComposerPickerFooter } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { CodexUsageIndicator } from "../usage/CodexUsageIndicator";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -259,6 +260,7 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
+      <CodexUsageIndicator />
 
       <>
         {restingBlockDefs.map((def, index) => {
