@@ -28,7 +28,12 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
-import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
+import {
+  createProject,
+  deleteProject,
+  moveProjectToPath,
+  updateProject,
+} from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
@@ -182,6 +187,13 @@ export function createProjectEnvironmentAtoms<R, E>(
     update: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:project:update",
       execute: updateProject,
+      scheduler: projectScheduler,
+      concurrency: projectConcurrency,
+    }),
+    moveToPath: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:commands:project:move-to-path",
+      tag: WS_METHODS.projectsMoveToPath,
+      execute: moveProjectToPath,
       scheduler: projectScheduler,
       concurrency: projectConcurrency,
     }),

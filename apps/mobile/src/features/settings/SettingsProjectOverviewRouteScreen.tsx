@@ -16,6 +16,8 @@ import {
   type ProjectGroup,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { deriveLogicalProjectKeyFromSettings } from "@t3tools/client-runtime/state/project-grouping";
+import type { Project } from "@t3tools/contracts";
 import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -24,6 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { projectEnvironment } from "../../state/projects";
 import { useThreadShells } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
   clearComposerDraft,
   composerDraftsAtom,
@@ -51,6 +54,7 @@ import { m } from "../../i18n/messages";
 
 export function SettingsProjectOverviewRouteScreen() {
   const gt = useGT();
+  const groupingSettings = useMobileProjectGroupingSettings();
   const environmentMenu = useSettingsEnvironmentMenu();
   const insets = useSafeAreaInsets();
   const [isRemoving, setIsRemoving] = useState(false);
@@ -122,6 +126,27 @@ export function SettingsProjectOverviewRouteScreen() {
             finishRemoval={finishRemoval}
             projectKey={selectedProjectKey}
             onProjectRemoved={finishProjectRemoval}
+          onProjectMoved={(member, movedProject) => {
+            const target = projectGroups.find((candidate) =>
+              candidate.members.some(
+                (groupMember) =>
+                  groupMember.project.environmentId === member.environmentId &&
+                  groupMember.project.id === movedProject.id,
+              ),
+            );
+            selectProject(
+              target?.key ??
+                deriveLogicalProjectKeyFromSettings(
+                  {
+                    ...member,
+                    ...movedProject,
+                    environmentId: member.environmentId,
+                    isScratch: member.isScratch,
+                  },
+                  groupingSettings,
+                ),
+            );
+          }}
           />
         )}
       </ScrollView>
@@ -142,6 +167,7 @@ function ProjectOverviewContent(props: {
   readonly finishRemoval: () => void;
   readonly projectKey: string | null;
   readonly onProjectRemoved: (projectKey: string | null) => void;
+  readonly onProjectMoved: (member: EnvironmentProject, movedProject: Project) => void;
 }) {
   const gt = useGT();
   const { isRemoving, setIsRemoving, startRemoval, finishRemoval } = props;
@@ -161,7 +187,11 @@ function ProjectOverviewContent(props: {
   );
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
   const updateProject = useAtomCommand(projectEnvironment.update, {
-    label: "project name update",
+    label: "project settings update",
+    reportFailure: true,
+  });
+  const moveProjectToPath = useAtomCommand(projectEnvironment.moveToPath, {
+    label: "project path move",
     reportFailure: true,
   });
   const organizeProject = useAtomCommand(projectEnvironment.update, {
@@ -217,6 +247,22 @@ function ProjectOverviewContent(props: {
   };
   const nextName = (draftName ?? displayName).trim();
   const canSave = !isSaving && nextName.length > 0 && nextName !== displayName;
+  const saveProjectPath = async (member: EnvironmentProject, workspaceRoot: string) => {
+    if (!readEnvironmentScope(member.environmentId, AuthOrchestrationOperateScope)) {
+      Dialog.alert(
+        gt("Failed to update project path"),
+        gt("This connection cannot change projects in this environment."),
+      );
+      return null;
+    }
+    const result = await moveProjectToPath({
+      environmentId: member.environmentId,
+      input: { projectId: member.id, workspaceRoot },
+    });
+    if (result._tag === "Failure") return null;
+    props.onProjectMoved(member, result.value);
+    return result.value.id;
+  };
 
   const checkRemovalAccess = (members: readonly EnvironmentProject[]) => {
     const denied = members.find(
@@ -374,6 +420,21 @@ function ProjectOverviewContent(props: {
         </View>
       </SettingsSection>
 
+      <SettingsSection title={gt("Project path")}>
+        {props.members.map((member) => (
+          <ProjectPathEditor
+            key={`${member.environmentId}:${member.id}:${member.workspaceRoot}`}
+            member={member}
+            environmentLabel={
+              props.environments.find((entry) => entry.environmentId === member.environmentId)
+                ?.label ?? gt("Environment")
+            }
+            showEnvironment={props.members.length > 1}
+            onSave={saveProjectPath}
+          />
+        ))}
+      </SettingsSection>
+
       {canOrganize ? (
         <SettingsSection title={gt("Organize")}>
           <SettingsSwitchRow
@@ -511,5 +572,64 @@ function RemoveCheckoutAction(props: {
         <T>Remove checkout</T>
       </Text>
     </Pressable>
+  );
+}
+
+function ProjectPathEditor(props: {
+  readonly member: EnvironmentProject;
+  readonly environmentLabel: string;
+  readonly showEnvironment: boolean;
+  readonly onSave: (
+    member: EnvironmentProject,
+    workspaceRoot: string,
+  ) => Promise<string | null>;
+}) {
+  const gt = useGT();
+  const canEdit = useEnvironmentScope(props.member.environmentId, AuthOrchestrationOperateScope);
+  const [path, setPath] = useState(props.member.workspaceRoot);
+  const [isSaving, setIsSaving] = useState(false);
+  const changedPath = path.trim();
+  const canSave =
+    canEdit && !isSaving && changedPath.length > 0 && changedPath !== props.member.workspaceRoot;
+
+  const save = async () => {
+    if (!canSave) return;
+    setIsSaving(true);
+    const savedProjectId = await props.onSave(props.member, changedPath);
+    if (!savedProjectId) setPath(props.member.workspaceRoot);
+    setIsSaving(false);
+  };
+
+  return (
+    <View className="gap-3 p-4">
+      {props.showEnvironment ? (
+        <Text className="text-sm font-t3-medium text-foreground-muted">
+          {props.environmentLabel}
+        </Text>
+      ) : null}
+      <AppTextInput
+        accessibilityLabel={
+          props.showEnvironment
+            ? gt("Project path on {environment}", { environment: props.environmentLabel })
+            : gt("Project path")
+        }
+        className="min-h-11 rounded-xl px-3 text-base"
+        value={path}
+        onChangeText={setPath}
+        onSubmitEditing={() => void save()}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="done"
+        editable={canEdit && !isSaving}
+      />
+      {canSave ? (
+        <Button
+          label={gt("Save")}
+          accessibilityHint={gt("Save project path")}
+          tone="secondary"
+          onPress={() => void save()}
+        />
+      ) : null}
+    </View>
   );
 }

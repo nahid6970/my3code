@@ -13111,5 +13111,8 @@
   "522b5f0eff2a675f": "Thread moved successfully",
   "94eee780c2645d23": "Startup",
   "1caf8de32e9f9aee": "Kiro quota credits usage refresh seconds interval",
-  "504f4c83e2f730e6": "How often T3 checks Kiro CLI usage while chat is open. The check runs on the machine hosting the Kiro provider."
+  "504f4c83e2f730e6": "How often T3 checks Kiro CLI usage while chat is open. The check runs on the machine hosting the Kiro provider.",
+  "c3d572f3427ca02b": "Project path",
+  "c17df9f8fc61778a": "Project path on {environment}",
+  "4752b7c2cfae775f": "Failed to update project path"
 }

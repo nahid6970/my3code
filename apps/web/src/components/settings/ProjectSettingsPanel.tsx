@@ -7,7 +7,11 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type Project,
+  type SidebarProjectGroupingMode,
+} from "@t3tools/contracts";
 import {
   checkProjectAccess,
   reportProjectFailure,
@@ -23,7 +27,11 @@ import { useComposerDraftStore } from "../../composerDraftStore";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
-import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  deriveLogicalProjectKeyFromSettings,
+  derivePhysicalProjectKey,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import {
   PROJECT_GROUPING_MODE_LABELS,
   withProjectGroupingOverride,
@@ -160,6 +168,9 @@ interface ProjectSelection {
   readonly memberKeys: ReadonlyArray<string>;
 }
 
+const projectMemberKey = (member: SidebarProjectGroupMember) =>
+  `${member.environmentId}:${member.id}`;
+
 function sameProjectSelection(a: ProjectSelection | null, b: ProjectSelection): boolean {
   return (
     a !== null &&
@@ -184,6 +195,7 @@ export function ProjectSettingsPanel({
 }) {
   const gt = useGT();
   const groups = useSettingsProjectGroups();
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const pathname = useLocation({ select: (location) => location.pathname });
 
   const selected = groups.find((group) => group.projectKey === projectKey) ?? null;
@@ -201,7 +213,7 @@ export function ProjectSettingsPanel({
       key: selected.projectKey,
       environmentId,
       checkoutKey,
-      memberKeys: members.map((member) => member.physicalProjectKey),
+      memberKeys: members.map(projectMemberKey),
     };
     if (!sameProjectSelection(lastSelection, current)) setLastSelection(current);
   }
@@ -213,7 +225,7 @@ export function ProjectSettingsPanel({
     lastSelection.checkoutKey === checkoutKey
       ? groups.find((group) =>
           group.memberProjects.some((member) =>
-            lastSelection.memberKeys.includes(member.physicalProjectKey),
+            lastSelection.memberKeys.includes(projectMemberKey(member)),
           ),
         )
       : undefined;
@@ -256,6 +268,24 @@ export function ProjectSettingsPanel({
       group={scopedGroup}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
+      pathname={pathname}
+      environmentId={environmentId}
+      groupKeyForProject={(sourceMember, movedProject) => {
+        const existing = groups.find((candidate) =>
+          candidate.memberProjects.some(
+            (member) =>
+              member.environmentId === sourceMember.environmentId &&
+              member.id === movedProject.id,
+          ),
+        );
+        return (
+          existing?.projectKey ??
+          deriveLogicalProjectKeyFromSettings(
+            { ...sourceMember, ...movedProject },
+            groupingSettings,
+          )
+        );
+      }}
     />
   );
 }
@@ -264,11 +294,20 @@ function ProjectDetail({
   group,
   allMembers,
   hasOtherMembers,
+  pathname,
+  environmentId,
+  groupKeyForProject,
 }: {
   group: SidebarProjectSnapshot;
   /** Pin and archive belong to the whole project, even when one machine is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
+  pathname: string;
+  environmentId: EnvironmentId | null;
+  groupKeyForProject: (
+    sourceMember: SidebarProjectGroupMember,
+    movedProject: Project,
+  ) => string;
 }) {
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
@@ -304,6 +343,9 @@ function ProjectDetail({
       : undefined;
 
   const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
+  const moveProjectToPath = useOrchestrationCommand(projectEnvironment.moveToPath, {
+    reportFailure: false,
+  });
   const updateAllMembers = (
     input: ProjectGroupUpdate | ((member: SidebarProjectGroupMember) => ProjectGroupUpdate),
     failureTitle: string,
@@ -642,6 +684,67 @@ function ProjectDetail({
               </div>
             }
           />
+          {group.memberProjects.map((member) => (
+            <SettingsRow
+              key={`project-path:${member.physicalProjectKey}`}
+              title={gt("Project path")}
+              description={
+                group.memberProjects.length > 1
+                  ? member.environmentLabel ?? member.environmentId
+                  : undefined
+              }
+              control={
+                <Input
+                  key={`${member.physicalProjectKey}:${member.workspaceRoot}`}
+                  size="sm"
+                  className="w-full sm:w-96"
+                  aria-label={
+                    group.memberProjects.length > 1
+                      ? gt("Project path on {environment}", {
+                          environment: member.environmentLabel ?? member.environmentId,
+                        })
+                      : gt("Project path")
+                  }
+                  disabled={!editableIds.has(member.environmentId)}
+                  defaultValue={member.workspaceRoot}
+                  onBlur={(event) => {
+                    const workspaceRoot = event.currentTarget.value.trim();
+                    if (!workspaceRoot || workspaceRoot === member.workspaceRoot) {
+                      event.currentTarget.value = member.workspaceRoot;
+                      return;
+                    }
+                    const input = event.currentTarget;
+                    void moveProjectToPath({
+                      environmentId: member.environmentId,
+                      input: { projectId: member.id, workspaceRoot },
+                    }).then((result) => {
+                      const mapped = mapAtomCommandResult(result, () => undefined);
+                      if (mapped._tag === "Failure") {
+                        if (input.isConnected) input.value = member.workspaceRoot;
+                        reportProjectFailure(gt("Failed to update project path"), mapped);
+                      } else if (result._tag === "Success" && result.value.id !== member.id) {
+                        const targetProjectKey = groupKeyForProject(member, result.value);
+                        void navigate({
+                          to: pathname,
+                          search: ({ machine }) => ({
+                            project: targetProjectKey,
+                            machine: environmentId ?? machine,
+                            checkout: undefined,
+                          }),
+                          replace: true,
+                          hashScrollIntoView: false,
+                        });
+                      }
+                    });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    if (event.key === "Enter") event.currentTarget.blur();
+                  }}
+                />
+              }
+            />
+          ))}
           {canOrganize ? (
             <>
               <SettingsRow

@@ -87,6 +87,7 @@ import {
   ProjectSearchEntriesError,
   ProjectWriteFileError,
   ProjectMutationError,
+  ProjectPathMoveError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
   RelayClientInstallFailedError,
@@ -241,6 +242,7 @@ import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as ProjectPathMoveService from "./project/ProjectPathMoveService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ScratchThreadPromotion from "./project/ScratchThreadPromotion.ts";
@@ -309,6 +311,37 @@ import { requestUrl } from "./requestUrl.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
+const projectMutationFailureMessage = (cause: unknown): string => {
+  if (typeof cause !== "object" || cause === null) return "Failed to mutate project.";
+  const failure = cause as {
+    readonly _tag?: string;
+    readonly message?: unknown;
+    readonly cause?: unknown;
+  };
+  if (
+    [
+      "ProjectNotEmptyError",
+      "ProjectInvalidError",
+      "ProjectConflictError",
+      "ProjectNotFoundError",
+    ].includes(failure._tag ?? "") &&
+    typeof failure.message === "string"
+  ) {
+    return failure.message;
+  }
+  if (failure._tag === "ProjectOperationError") {
+    if (failure.cause instanceof Error) return failure.cause.message;
+    if (
+      typeof failure.cause === "object" &&
+      failure.cause !== null &&
+      "message" in failure.cause &&
+      typeof failure.cause.message === "string"
+    ) {
+      return failure.cause.message;
+    }
+  }
+  return "Failed to mutate project.";
+};
 
 const resolveDiscoveryForConfig = <A, E, R>(
   discovery: Effect.Effect<A, E, R>,
@@ -1478,6 +1511,9 @@ export const layerWsRpc = (
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
+      const projectPathMoveService = yield* Effect.serviceOption(
+        ProjectPathMoveService.ProjectPathMoveService,
+      );
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const scratchThreadPromotion = yield* ScratchThreadPromotion.ScratchThreadPromotion;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -3193,14 +3229,29 @@ export const layerWsRpc = (
               (cause) =>
                 new ProjectMutationError({
                   commandId: mutation.commandId,
-                  message:
-                    cause._tag === "ProjectNotEmptyError" || cause._tag === "ProjectInvalidError"
-                      ? cause.message
-                      : "Failed to mutate project.",
+                  message: projectMutationFailureMessage(cause),
                   cause,
                 }),
             ),
           ),
+        [WS_METHODS.projectsMoveToPath]: (input) =>
+          Option.match(projectPathMoveService, {
+            onNone: () =>
+              Effect.fail(
+                new ProjectPathMoveError({
+                  stage: "update-path",
+                  cause: new Error("Project path changes are unavailable."),
+                }),
+              ),
+            onSome: (service) =>
+              startup.enqueueCommand(service.moveToPath(input)).pipe(
+                Effect.mapError((cause) =>
+                  cause._tag === "ProjectPathMoveError"
+                    ? cause
+                    : new ProjectPathMoveError({ stage: "update-path", cause }),
+                ),
+              ),
+          }),
         [WS_METHODS.shellOpenInEditor]: (input) => externalLauncher.launchEditor(input),
         [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
         [WS_METHODS.filesystemBrowse]: (input) =>

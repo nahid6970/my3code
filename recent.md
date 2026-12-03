@@ -2,6 +2,8 @@
 
 ## Latest Implementation
 
+- **Project path settings** — Added editable Project path fields below the project icon on web/desktop and in native mobile settings. A path move creates a missing folder, reuses an existing project at that path, moves every active and archived thread, and removes the old project entry after a merge.
+- **Project mutation errors** — Project path and other project edits now show actionable conflict and nested operation error details instead of masking them as “Failed to mutate project.”
 - **Project file manager shortcut** — Added a folder icon beside Composer tools that opens the current project in the host file manager through T3's existing open-in-file-manager action.
 - **Provider quota indicators** — The chat composer shows Codex usage and, when a Kiro provider is configured, Kiro usage after reasoning controls regardless of the selected model. Kiro usage comes from `kiro-cli chat --no-interactive --v2 /usage` on the provider host and refreshes at the device's configured interval.
 - **Startup thread restore** — Added a device setting to reopen the last active server thread when the app starts at Home. The saved thread is restored before the default new-thread draft is created.
@@ -11,7 +13,7 @@
 
 ## Critical Context
 
-The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager button uses the same `shellEnvironment.openInEditor` command as `OpenInPicker.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
+Project paths use the `projects.moveToPath` RPC and `ProjectPathMoveService`; the service moves active and archived threads sequentially so a retry can continue after a partial failure. The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager button uses the same `shellEnvironment.openInEditor` command as `OpenInPicker.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
 
 ## Pending Task
 

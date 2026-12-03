@@ -5684,5 +5684,9 @@
   "99451a5d2d40440f": "{by}에서 철회했습니다.",
   "3ee30a50b70fffab": "{by}에서 철회했습니다: {reason}",
   "201490988858b511": "{by}에서 철회함",
-  "46d614fa7b4bf1e5": "워크플로 실행"
+  "46d614fa7b4bf1e5": "워크플로 실행",
+  "c3d572f3427ca02b": "Project path",
+  "c17df9f8fc61778a": "Project path on {environment}",
+  "4752b7c2cfae775f": "Failed to update project path",
+  "ef138bf6400ecbda": "Save project path"
 }

@@ -5700,5 +5700,9 @@
   "99451a5d2d40440f": "Retirada por {by}.",
   "3ee30a50b70fffab": "Retirada por {by}: {reason}",
   "201490988858b511": "retirada por {by}",
-  "46d614fa7b4bf1e5": "Execuções de workflow"
+  "46d614fa7b4bf1e5": "Execuções de workflow",
+  "c3d572f3427ca02b": "Project path",
+  "c17df9f8fc61778a": "Project path on {environment}",
+  "4752b7c2cfae775f": "Failed to update project path",
+  "ef138bf6400ecbda": "Save project path"
 }

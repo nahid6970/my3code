@@ -18,6 +18,7 @@ import {
   type PlanId,
   type ProjectId,
   type ProjectIconOverride,
+  type ProjectMoveToPathInput,
   type ProjectScript,
   type ProjectTrackedFolder,
   type ProviderApprovalDecision,
@@ -47,6 +48,7 @@ import {
   getInitialServerConfig,
   isRpcClientError,
   request,
+  requestGuarded,
 } from "../rpc/client.ts";
 import { repositoryCheckpointScopeIds } from "../state/threadRepositories.ts";
 
@@ -488,6 +490,12 @@ export const updateProject = Effect.fn("EnvironmentCommands.updateProject")(func
     ...(input.pinned === undefined ? {} : { pinned: input.pinned }),
     ...(input.archived === undefined ? {} : { archived: input.archived }),
   });
+});
+
+export const moveProjectToPath = Effect.fn("EnvironmentCommands.moveProjectToPath")(function* (
+  input: ProjectMoveToPathInput,
+) {
+  return yield* requestGuarded(WS_METHODS.projectsMoveToPath, input);
 });
 
 export const deleteProject = Effect.fn("EnvironmentCommands.deleteProject")(function* (

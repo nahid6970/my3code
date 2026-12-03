@@ -5706,5 +5706,9 @@
   "99451a5d2d40440f": "Zurückgezogen von {by}.",
   "3ee30a50b70fffab": "Zurückgezogen von {by}: {reason}",
   "201490988858b511": "zurückgezogen von {by}",
-  "46d614fa7b4bf1e5": "Workflow-Ausführungen"
+  "46d614fa7b4bf1e5": "Workflow-Ausführungen",
+  "c3d572f3427ca02b": "Project path",
+  "c17df9f8fc61778a": "Project path on {environment}",
+  "4752b7c2cfae775f": "Failed to update project path",
+  "ef138bf6400ecbda": "Save project path"
 }

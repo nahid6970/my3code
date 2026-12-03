@@ -239,6 +239,33 @@ export const ProjectUpdatePayload = Schema.Struct({
 });
 export type ProjectUpdatePayload = typeof ProjectUpdatePayload.Type;
 
+export const ProjectMoveToPathInput = Schema.Struct({
+  projectId: ProjectId,
+  workspaceRoot: TrimmedNonEmptyString,
+});
+export type ProjectMoveToPathInput = typeof ProjectMoveToPathInput.Type;
+
+export class ProjectPathMoveError extends Schema.TaggedError<ProjectPathMoveError>()(
+  "ProjectPathMoveError",
+  {
+    stage: Schema.Literals(["prepare-destination", "move-threads", "remove-source", "update-path"]),
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    switch (this.stage) {
+      case "prepare-destination":
+        return "Could not create or open the destination folder. Check the path and permissions.";
+      case "move-threads":
+        return "Could not move every thread. Some may already have moved; retry to finish.";
+      case "remove-source":
+        return "Threads were moved, but the old project entry could not be removed. Retry to finish.";
+      case "update-path":
+        return "Could not move the project to this folder.";
+    }
+  }
+}
+
 export const ProjectMutation = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("project.create"),
