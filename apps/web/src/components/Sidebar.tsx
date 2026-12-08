@@ -1446,6 +1446,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       undefined,
       !searchChatHistoryEnabled,
     );
+  const projectNameQueryTerms = foldSearchQuery(threadSearchQuery).split(/\s+/).filter(Boolean);
   const projectNameSearchGroups =
     searchIncludeProjectThreads && isSearchingThreads && sidebarFolderGroups !== null
       ? sidebarFolderGroups
@@ -1456,7 +1457,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 { title: "", projectTitle: group.displayName, activityAt: null },
                 0,
                 { picks: false },
-              ) !== null,
+              ) !== null ||
+              projectNameQueryTerms.length > 0 &&
+              projectNameQueryTerms.every((term) => foldSearchQuery(group.displayName).includes(term)),
           )
           .map((group) => {
             const projectRefs = new Set(

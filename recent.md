@@ -2,6 +2,7 @@
 
 ## Latest Implementation
 
+- **Sidebar project name search** — Project groups also match each query word anywhere in the normalized displayed name, in any order and including inside underscore-separated names such as `myhome_convex` (`convex home`).
 - **Project path settings** — Added editable Project path fields below the project icon on web/desktop and in native mobile settings. A path move creates a missing folder, reuses an existing project at that path, moves every active and archived thread, and removes the old project entry after a merge.
 - **Project mutation errors** — Project path and other project edits now show actionable conflict and nested operation error details instead of masking them as “Failed to mutate project.”
 - **Project file manager shortcut** — Added a folder icon beside Composer tools that opens the current project in the host file manager through T3's existing open-in-file-manager action.
@@ -13,8 +14,8 @@
 
 ## Critical Context
 
-Project paths use the `projects.moveToPath` RPC and `ProjectPathMoveService`; the service moves active and archived threads sequentially so a retry can continue after a partial failure. The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager button uses the same `shellEnvironment.openInEditor` command as `OpenInPicker.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
+Sidebar project-name matching is handled in `apps/web/src/components/Sidebar.tsx`; every query word must occur somewhere in the normalized name, so word order and identifier separators do not matter. Project paths use the `projects.moveToPath` RPC and `ProjectPathMoveService`; the service moves active and archived threads sequentially so a retry can continue after a partial failure. The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager button uses the same `shellEnvironment.openInEditor` command as `OpenInPicker.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
 
 ## Pending Task
 
-Walk through startup thread restore in a desktop/web client, including a deleted or unreachable saved thread.
+Walk through sidebar search for a project whose name contains a query inside an identifier, then verify startup thread restore in a desktop/web client, including a deleted or unreachable saved thread.
