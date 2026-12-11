@@ -81,7 +81,7 @@ export function browseInputEndPaddingClass(input: {
 export type SearchOverlayMode = "command" | "files" | "content";
 
 export type CommandPaletteOpenIntent =
-  | { readonly kind: "new-thread-in" | "change-theme" }
+  | { readonly kind: "new-thread-in" | "change-theme" | "recent-threads" }
   | {
       readonly kind: "add-project";
       /** The draft a project is being picked for; one with user content moves to it. */
@@ -114,6 +114,7 @@ export type CommandPaletteUiAction =
     }
   | { readonly _tag: "OpenAddProject"; readonly draftId?: DraftId }
   | { readonly _tag: "OpenNewThreadIn" }
+  | { readonly _tag: "OpenRecentThreads" }
   | { readonly _tag: "OpenChangeTheme" }
   | {
       readonly _tag: "OpenChildSearch";
@@ -173,6 +174,8 @@ export function reduceCommandPaletteUiState(
       });
     case "OpenNewThreadIn":
       return openWithIntent({ kind: "new-thread-in" });
+    case "OpenRecentThreads":
+      return openWithIntent({ kind: "recent-threads" });
     case "OpenChangeTheme":
       return openWithIntent({ kind: "change-theme" });
   }
@@ -451,6 +454,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
     activeThread?: Pick<Thread, "environmentId" | "id">;
     projectByKey: ReadonlyMap<string, Pick<Project, "title">>;
     icon: ReactNode;
+    renderIcon?: (thread: TThread) => ReactNode;
     renderLeadingContent?: (thread: TThread) => ReactNode;
     renderTrailingContent?: (thread: TThread) => ReactNode;
     renderDescription?: (thread: TThread, meta: { projectTitle: string | undefined }) => ReactNode;
@@ -521,7 +525,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
           undefined,
           resolve,
         ),
-        icon: input.icon,
+        icon: input.renderIcon?.(thread) ?? input.icon,
       },
       leadingContent ? { titleLeadingContent: leadingContent } : {},
       trailingContent ? { titleTrailingContent: trailingContent } : {},

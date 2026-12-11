@@ -38,6 +38,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import type { SidebarThreadSummary } from "../types";
+import { ProjectFavicon } from "./ProjectFavicon";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
@@ -117,8 +118,9 @@ type PaletteActiveThread = { readonly environmentId: EnvironmentId; readonly id:
 function useThreadActionItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly runThread: (thread: SidebarThreadSummary) => Promise<void>;
+  readonly showProjectIcons: boolean;
 }) {
-  const { activeThread, runThread } = input;
+  const { activeThread, runThread, showProjectIcons } = input;
   const messages = useMessages();
   const gt = useGT();
   const threads = useVisibleThreadShells();
@@ -140,6 +142,18 @@ function useThreadActionItems(input: {
       ...(activeThread ? { activeThread } : {}),
       projectByKey,
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+      ...(showProjectIcons
+        ? {
+            renderIcon: (thread: (typeof threads)[number]) => {
+              const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
+              return project ? (
+                <ProjectFavicon project={project} className={ITEM_ICON_CLASS} />
+              ) : (
+                <MessageSquareIcon className={ITEM_ICON_CLASS} />
+              );
+            },
+          }
+        : {}),
       renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
       renderTrailingContent: (thread) => (
         <>
@@ -189,6 +203,7 @@ function useThreadActionItems(input: {
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
+  readonly showProjectIcons?: boolean;
 }) {
   const { activeThread, threadSearchQuery } = input;
   const messages = useMessages();
@@ -229,7 +244,11 @@ export function useCommandPaletteThreadItems(input: {
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
   });
-  const threadItems = useThreadActionItems({ activeThread, runThread });
+  const threadItems = useThreadActionItems({
+    activeThread,
+    runThread,
+    showProjectIcons: input.showProjectIcons ?? false,
+  });
 
   const itemByValue = new Map(threadItems.map((item) => [item.value, item]));
   const itemForMatch = (match: EnvironmentThreadSearchMatch) =>
