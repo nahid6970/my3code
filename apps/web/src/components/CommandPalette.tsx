@@ -299,6 +299,7 @@ import { readIssueListPreferences } from "~/components/issue/issueListPreference
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
+import { formatRelativeTimeLabel } from "../timestampFormat";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
@@ -1022,6 +1023,15 @@ function OpenCommandPaletteDialog(props: {
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     )
     .slice(0, RECENT_THREAD_LIMIT);
+  const recentThreadSwitcherItems = recentThreadItems.map((item) => {
+    const recentAt = item.threadSearch ? threadRecentUse(item.threadSearch) : 0;
+    return recentAt > 0
+      ? {
+          ...item,
+          timestamp: formatRelativeTimeLabel(new Date(recentAt).toISOString(), searchNow, messages),
+        }
+      : item;
+  });
 
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     browseNavigation.invalidate();
@@ -1932,7 +1942,7 @@ function OpenCommandPaletteDialog(props: {
                 {
                   value: "recent-threads",
                   label: gt("Recent Threads"),
-                  items: recentThreadItems,
+                  items: recentThreadSwitcherItems,
                 },
               ]
             : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
