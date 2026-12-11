@@ -24,6 +24,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { useUiStateStore } from "../../uiStateStore";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
@@ -274,8 +275,7 @@ export function ProjectSettingsPanel({
         const existing = groups.find((candidate) =>
           candidate.memberProjects.some(
             (member) =>
-              member.environmentId === sourceMember.environmentId &&
-              member.id === movedProject.id,
+              member.environmentId === sourceMember.environmentId && member.id === movedProject.id,
           ),
         );
         return (
@@ -304,10 +304,7 @@ function ProjectDetail({
   hasOtherMembers: boolean;
   pathname: string;
   environmentId: EnvironmentId | null;
-  groupKeyForProject: (
-    sourceMember: SidebarProjectGroupMember,
-    movedProject: Project,
-  ) => string;
+  groupKeyForProject: (sourceMember: SidebarProjectGroupMember, movedProject: Project) => string;
 }) {
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
@@ -343,6 +340,18 @@ function ProjectDetail({
       : undefined;
 
   const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
+  const hiddenProjectRefs = useUiStateStore((state) => state.hiddenProjectRefs);
+  const setHiddenProjectRefs = useUiStateStore((state) => state.setHiddenProjectRefs);
+  const projectMemberRefs = allMembers.map((member) => `${member.environmentId}:${member.id}`);
+  const projectIsHidden = projectMemberRefs.some((ref) => hiddenProjectRefs.includes(ref));
+  const setProjectHidden = (hidden: boolean) => {
+    const projectRefs = new Set(projectMemberRefs);
+    setHiddenProjectRefs(
+      hidden
+        ? [...hiddenProjectRefs, ...projectRefs]
+        : hiddenProjectRefs.filter((ref) => !projectRefs.has(ref)),
+    );
+  };
   const moveProjectToPath = useOrchestrationCommand(projectEnvironment.moveToPath, {
     reportFailure: false,
   });
@@ -639,6 +648,17 @@ function ProjectDetail({
             }
           />
           <SettingsRow
+            title={gt("Hide from sidebar")}
+            description={gt("Keep this project and its threads out of the sidebar.")}
+            control={
+              <Switch
+                checked={projectIsHidden}
+                onCheckedChange={(checked) => setProjectHidden(checked)}
+                aria-label={gt("Hide project")}
+              />
+            }
+          />
+          <SettingsRow
             title={gt("Project icon")}
             description={
               projectIcon?.kind === "lucide"
@@ -690,7 +710,7 @@ function ProjectDetail({
               title={gt("Project path")}
               description={
                 group.memberProjects.length > 1
-                  ? member.environmentLabel ?? member.environmentId
+                  ? (member.environmentLabel ?? member.environmentId)
                   : undefined
               }
               control={

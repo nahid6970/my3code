@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { contextMenuSourceOf } from "../contextMenuSource";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m } from "../i18n/messages";
 import { attachSidebarTree } from "../lib/sidebarTree";
@@ -937,7 +938,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     projects,
     serverConfigs,
-    projectGroups,
+    projectGroups: allProjectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
     projectByKey,
@@ -956,6 +957,33 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const searchIncludeProjectThreads = useClientSettings(
     (s) => s.sidebarSearchIncludeProjectThreads,
   );
+  const hiddenProjectRefs = useUiStateStore((store) => store.hiddenProjectRefs);
+  const setHiddenProjectRefs = useUiStateStore((store) => store.setHiddenProjectRefs);
+  const showHiddenProjects = useUiStateStore((store) => store.showHiddenProjects);
+  const setShowHiddenProjects = useUiStateStore((store) => store.setShowHiddenProjects);
+  const hiddenProjectRefSet = new Set(hiddenProjectRefs);
+  const projectGroups = showHiddenProjects
+    ? allProjectGroups
+    : allProjectGroups.filter(
+        (group) =>
+          !group.memberProjectRefs.some((ref) =>
+            hiddenProjectRefSet.has(`${ref.environmentId}:${ref.projectId}`),
+          ),
+      );
+  const isProjectGroupHidden = (group: SidebarProjectSnapshot) =>
+    group.memberProjectRefs.some((ref) =>
+      hiddenProjectRefSet.has(`${ref.environmentId}:${ref.projectId}`),
+    );
+  const setProjectGroupHidden = (group: SidebarProjectSnapshot, hidden: boolean) => {
+    const groupRefs = new Set(
+      group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+    );
+    setHiddenProjectRefs(
+      hidden
+        ? [...hiddenProjectRefs, ...groupRefs]
+        : hiddenProjectRefs.filter((ref) => !groupRefs.has(ref)),
+    );
+  };
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const {
     settleThread,
@@ -1141,10 +1169,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
   const threads = useQuietThreadShells();
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
+  const sidebarThreads = showHiddenProjects
+    ? threads
+    : threads.filter(
+        (thread) => !hiddenProjectRefSet.has(`${thread.environmentId}:${thread.projectId}`),
+      );
   const listedThreads =
     promotingDraftThreadKeys.length === 0
-      ? threads
-      : threads.map((thread) =>
+      ? sidebarThreads
+      : sidebarThreads.map((thread) =>
           promotingDraftThreadKeys.includes(threadShellKey(thread))
             ? asLaunchingThread(thread)
             : thread,
@@ -1199,8 +1232,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   // Pinning from a row keeps rows in place while the menu is open.
+  const visibleProjectScopeKeys = new Set(projectGroups.map((project) => project.projectKey));
+  const visibleProjectScopeItems = lookupProjectScopeItems.filter(
+    (item) =>
+      item.value === ADD_PROJECT_SCOPE_ITEM_VALUE ||
+      item.value === "all" ||
+      visibleProjectScopeKeys.has(item.value),
+  );
   const projectScopeItems = useOrderWhileOpen(
-    lookupProjectScopeItems,
+    visibleProjectScopeItems,
     (item) => item.value,
     projectScopeMenuState.open,
   );
@@ -1310,6 +1350,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             [
               { id: "new-thread", label: gt("New thread") },
               { id: "copy-path", label: gt("Copy path") },
+              {
+                id: isProjectGroupHidden(group) ? "unhide-project" : "hide-project",
+                label: isProjectGroupHidden(group) ? gt("Unhide project") : gt("Hide project"),
+              },
               ...(canPinProject(group)
                 ? [
                     group.pinned
@@ -1330,6 +1374,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "copy-path":
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+            return;
+          case "hide-project":
+            setProjectGroupHidden(group, true);
+            return;
+          case "unhide-project":
+            setProjectGroupHidden(group, false);
             return;
           case "pin":
           case "unpin":
@@ -1399,6 +1449,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
+  const visibleSearchableThreads = showHiddenProjects
+    ? searchableThreads
+    : searchableThreads.filter(
+        (thread) => !hiddenProjectRefSet.has(`${thread.environmentId}:${thread.projectId}`),
+      );
 
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
@@ -1407,7 +1462,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadSearch.matches.length === 0
       ? null
       : new Map(
-          searchableThreads.map((thread) => [
+          visibleSearchableThreads.map((thread) => [
             threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
             thread,
           ]),
@@ -1440,7 +1495,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   if (messageOrder !== shownMessageOrder) setShownMessageOrder(messageOrder);
   const { titleMatches: threadTitleResults, contentMatches: threadContentResults } =
     searchSidebarThreads(
-      searchableThreads,
+      visibleSearchableThreads,
       threadSearchQuery,
       new Set(messageOrder.keys),
       undefined,
@@ -1458,8 +1513,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 0,
                 { picks: false },
               ) !== null ||
-              projectNameQueryTerms.length > 0 &&
-              projectNameQueryTerms.every((term) => foldSearchQuery(group.displayName).includes(term)),
+              (projectNameQueryTerms.length > 0 &&
+                projectNameQueryTerms.every((term) =>
+                  foldSearchQuery(group.displayName).includes(term),
+                )),
           )
           .map((group) => {
             const projectRefs = new Set(
@@ -1469,7 +1526,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             );
             return {
               group,
-              threads: searchableThreads.filter((thread) =>
+              threads: visibleSearchableThreads.filter((thread) =>
                 projectRefs.has(`${thread.environmentId}:${thread.projectId}`),
               ),
             };
@@ -1540,6 +1597,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
+    showHiddenProjects ? undefined : hiddenProjectRefSet,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
@@ -2760,7 +2818,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          visibleSearchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3338,7 +3396,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             // The icon badge marks selection; Base UI's single value would shade one row.
                             data-selected={undefined}
                             onContextMenu={(event) => {
-                              if (project) handleProjectSettings(event, project);
+                              if (!project) return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              handleProjectFolderContextMenu(
+                                project,
+                                { x: event.clientX, y: event.clientY },
+                                contextMenuSourceOf(event),
+                              );
                             }}
                           >
                             <ProjectScopeRowIcon isSelected={isSelected}>
@@ -3422,6 +3487,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchResultCount={threadSearchResults.length}
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
+              showHiddenProjects={showHiddenProjects}
+              onShowHiddenProjectsChange={setShowHiddenProjects}
             />
           </SidebarGroup>
         }
@@ -3864,7 +3931,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                     <Button
                                       size="xs"
                                       variant="ghost"
-                                      aria-label={allSettledSelected ? gt("Clear") : gt("Select all")}
+                                      aria-label={
+                                        allSettledSelected ? gt("Clear") : gt("Select all")
+                                      }
                                       onClick={(event) => {
                                         event.stopPropagation();
                                         selectThreads(allSettledSelected ? [] : settledKeys);

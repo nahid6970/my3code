@@ -2,6 +2,7 @@
 
 ## Latest Implementation
 
+- **Hide sidebar projects** — Project settings can hide a project and its threads from the sidebar. The sidebar settings menu has a `Show Hidden Projects` toggle, and right-clicking a project offers Hide/Unhide. The hidden-project list and toggle persist in device UI state.
 - **F2 recent thread switcher** — F2 opens a command-palette view containing only recent threads. Each row's relative timestamp uses the same latest message/open activity as its sort order. Rows use each thread project's favicon or icon; F2 on a focused sidebar row remains the existing rename action. The shortcut is configurable as `threadSwitcher.open`.
 - **Sidebar project name search** — Project groups also match each query word anywhere in the normalized displayed name, in any order and including inside underscore-separated names such as `myhome_convex` (`convex home`).
 - **Project path settings** — Added editable Project path fields below the project icon on web/desktop and in native mobile settings. A path move creates a missing folder, reuses an existing project at that path, moves every active and archived thread, and removes the old project entry after a merge.
@@ -14,6 +15,8 @@
 - **Markup controls** — Added a color palette, three pen widths, and pen, line, rectangle, ellipse, and triangle tools. The editor uses its own close button so it does not overlap Save.
 
 ## Critical Context
+
+Hidden project refs and the global show-hidden toggle live in `apps/web/src/uiStateStore.ts`. Sidebar filtering covers project rows, scope options, thread rows, drafts, and search results; project settings and right-click actions update the same persisted refs. The settings icon is in `sidebar/SidebarThreadHeader.tsx`, filtering and context-menu behavior in `Sidebar.tsx`, and the project settings switch in `settings/ProjectSettingsPanel.tsx`.
 
 The F2 thread switcher reuses the command palette's recent-thread ordering and visit behavior; it formats the displayed timestamp from the same latest-use value as the sort order so rows do not look older than threads below them. The default binding is in `packages/shared/src/keybindings.ts`; its command is declared in `packages/contracts/src/keybindings.ts` and handled in `apps/web/src/shortcuts/commandPaletteCommands.ts`. Sidebar project-name matching is handled in `apps/web/src/components/Sidebar.tsx`; every query word must occur somewhere in the normalized name, so word order and identifier separators do not matter. Project paths use the `projects.moveToPath` RPC and `ProjectPathMoveService`; the service moves active and archived threads sequentially so a retry can continue after a partial failure. The tools menu is in `apps/web/src/components/chat/ComposerToolsButton.tsx`; the adjacent project file manager button uses the same `shellEnvironment.openInEditor` command as `OpenInPicker.tsx`. Blank images use normal composer intake and upload handling. Photo markup uses `ImageMarkupEditor.tsx`, `ComposerAttachmentStrip.tsx`, and `composerDraftStore.ts`. Shared web components also cover desktop.
 

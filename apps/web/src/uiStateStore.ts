@@ -28,6 +28,8 @@ export interface PersistedUiState {
   defaultAdvertisedEndpointKey?: string | null;
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
+  hiddenProjectRefs?: string[];
+  showHiddenProjects?: boolean;
   pullRequestMergeMethod?: string;
 }
 
@@ -35,6 +37,8 @@ export interface UiProjectState {
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
+  hiddenProjectRefs: string[];
+  showHiddenProjects: boolean;
 }
 
 export interface UiThreadState {
@@ -56,6 +60,8 @@ const initialState: UiState = {
   projectExpandedById: {},
   projectOrder: [],
   sidebarProjectScopeKeys: [],
+  hiddenProjectRefs: [],
+  showHiddenProjects: false,
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -144,6 +150,8 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
+    hiddenProjectRefs: sanitizeStringArray(parsed.hiddenProjectRefs),
+    showHiddenProjects: parsed.showHiddenProjects === true,
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -185,6 +193,8 @@ export function persistState(state: UiState): void {
         threadLastVisitedAtById: state.threadLastVisitedAtById,
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
+        hiddenProjectRefs: state.hiddenProjectRefs,
+        showHiddenProjects: state.showHiddenProjects,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
@@ -277,6 +287,21 @@ function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string
   };
 }
 
+function setHiddenProjectRefs(state: UiState, projectRefs: readonly string[]): UiState {
+  const nextRefs = sanitizeStringArray(projectRefs);
+  if (
+    nextRefs.length === state.hiddenProjectRefs.length &&
+    nextRefs.every((ref, index) => ref === state.hiddenProjectRefs[index])
+  ) {
+    return state;
+  }
+  return { ...state, hiddenProjectRefs: nextRefs };
+}
+
+function setShowHiddenProjects(state: UiState, show: boolean): UiState {
+  return state.showHiddenProjects === show ? state : { ...state, showHiddenProjects: show };
+}
+
 function setPullRequestMergeMethod(state: UiState, method: PullRequestMergeMethod): UiState {
   return state.pullRequestMergeMethod === method
     ? state
@@ -365,6 +390,8 @@ interface UiStateStore extends UiState {
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
+  setHiddenProjectRefs: (projectRefs: readonly string[]) => void;
+  setShowHiddenProjects: (show: boolean) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (
@@ -384,6 +411,8 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
   setSidebarProjectScopeKeys: (projectKeys) =>
     set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
+  setHiddenProjectRefs: (projectRefs) => set((state) => setHiddenProjectRefs(state, projectRefs)),
+  setShowHiddenProjects: (show) => set((state) => setShowHiddenProjects(state, show)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),

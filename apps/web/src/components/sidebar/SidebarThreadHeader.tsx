@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { SearchIcon, Settings2Icon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -12,6 +12,12 @@ import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "../ui/menu";
 
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
@@ -29,6 +35,8 @@ export interface SidebarThreadHeaderProps {
   searchResultCount: number;
   activeSearchResultIndex: number;
   onClearSearch: () => void;
+  showHiddenProjects: boolean;
+  onShowHiddenProjectsChange: (show: boolean) => void;
 }
 
 export function SidebarThreadHeader({
@@ -47,6 +55,8 @@ export function SidebarThreadHeader({
   searchResultCount,
   activeSearchResultIndex,
   onClearSearch,
+  showHiddenProjects,
+  onShowHiddenProjectsChange,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
   const resultsVisible = isSearching && searchResultCount > 0;
@@ -98,6 +108,23 @@ export function SidebarThreadHeader({
       </div>
       <div className="flex shrink-0 items-center">
         {hasProjects ? projectScope : null}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <SidebarHeaderIconButton label={gt("Sidebar settings")}>
+                <Settings2Icon />
+              </SidebarHeaderIconButton>
+            }
+          />
+          <DropdownMenuContent align="end">
+            <DropdownMenuCheckboxItem
+              checked={showHiddenProjects}
+              onCheckedChange={onShowHiddenProjectsChange}
+            >
+              {gt("Show Hidden Projects")}
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <SidebarHeaderIconButton
           label={gt("New thread")}
           tooltip={

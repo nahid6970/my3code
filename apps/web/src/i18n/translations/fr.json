@@ -13106,5 +13106,11 @@
   "504f4c83e2f730e6": "How often T3 checks Kiro CLI usage while chat is open. The check runs on the machine hosting the Kiro provider.",
   "c3d572f3427ca02b": "Project path",
   "c17df9f8fc61778a": "Project path on {environment}",
-  "4752b7c2cfae775f": "Failed to update project path"
+  "4752b7c2cfae775f": "Failed to update project path",
+  "2dd215757225db58": "Unhide project",
+  "c2b91045db032c02": "Hide project",
+  "3fa5c58e99e2de25": "Hide from sidebar",
+  "fd60c87ad8a349b4": "Keep this project and its threads out of the sidebar.",
+  "20f4581970fe27fb": "Sidebar settings",
+  "28c19eb874476a0d": "Show Hidden Projects"
 }
