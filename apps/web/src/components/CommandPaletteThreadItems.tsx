@@ -1,5 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import {
   claimThreadOpen,
   nextShownOrder,
@@ -155,13 +156,8 @@ function useThreadActionItems(input: {
           }
         : {}),
       renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
-      renderTrailingContent: (thread) => (
-        <>
-          <PaletteThreadPullRequestNumber thread={thread} />
-          <ThreadRowTrailingStatus thread={thread} />
-        </>
-      ),
-      renderDescription: (thread, { projectTitle }) => {
+      renderTrailingContent: (thread) => {
+        const projectTitle = projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title;
         const modelInstanceId =
           thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
         const providerEntry =
@@ -169,27 +165,65 @@ function useThreadActionItems(input: {
             `${thread.environmentId}:${modelInstanceId}`,
           ) ?? null;
         return (
-          <ThreadCommandSubtitle
-            project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
-            projectTitle={projectTitle ?? null}
-            environmentLabel={
-              projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-              gt("Remote", { $context: "machine location" })
-            }
-            branch={thread.branch}
-            worktreePath={thread.worktreePath}
-            isCurrent={
-              thread.id === activeThread?.id && thread.environmentId === activeThread.environmentId
-            }
-            driverKind={providerEntry?.driverKind ?? null}
-            providerDisplayName={
-              thread.runtime?.providerName ?? providerEntry?.displayName ?? modelInstanceId
-            }
-            acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
-            acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
-          />
+          <>
+            {showProjectIcons ? (
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground/70">
+                {projectTitle ? <span className="max-w-32 truncate">{projectTitle}</span> : null}
+                {providerEntry?.driverKind ? (
+                  <ProviderInstanceIcon
+                    driverKind={providerEntry.driverKind}
+                    displayName={
+                      thread.runtime?.providerName ?? providerEntry.displayName ?? modelInstanceId
+                    }
+                    acpRegistryAgentId={providerEntry.acpRegistryAgentId}
+                    acpRegistryIconUrl={providerEntry.acpRegistryIconUrl}
+                    iconClassName="size-3 shrink-0 opacity-70"
+                  />
+                ) : null}
+              </span>
+            ) : null}
+            <PaletteThreadPullRequestNumber thread={thread} />
+            <ThreadRowTrailingStatus thread={thread} />
+          </>
         );
       },
+      ...(showProjectIcons
+        ? {}
+        : {
+            renderDescription: (
+              thread: (typeof threads)[number],
+              { projectTitle }: { projectTitle?: string },
+            ) => {
+              const modelInstanceId =
+                thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+              const providerEntry =
+                providerEntryByEnvironmentAndInstanceId.get(
+                  `${thread.environmentId}:${modelInstanceId}`,
+                ) ?? null;
+              return (
+                <ThreadCommandSubtitle
+                  project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
+                  projectTitle={projectTitle ?? null}
+                  environmentLabel={
+                    projectEnvironmentLocationById.get(thread.environmentId)?.label ??
+                    gt("Remote", { $context: "machine location" })
+                  }
+                  branch={thread.branch}
+                  worktreePath={thread.worktreePath}
+                  isCurrent={
+                    thread.id === activeThread?.id &&
+                    thread.environmentId === activeThread.environmentId
+                  }
+                  driverKind={providerEntry?.driverKind ?? null}
+                  providerDisplayName={
+                    thread.runtime?.providerName ?? providerEntry?.displayName ?? modelInstanceId
+                  }
+                  acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
+                  acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
+                />
+              );
+            },
+          }),
       runThread,
     },
     messages,
