@@ -188,7 +188,9 @@ function useThreadActionItems(input: {
         );
       },
       ...(showProjectIcons
-        ? {}
+        ? {
+            renderDescription: () => null,
+          }
         : {
             renderDescription: (
               thread: (typeof threads)[number],
