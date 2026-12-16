@@ -188,14 +188,9 @@ function useThreadActionItems(input: {
         );
       },
       ...(showProjectIcons
-        ? {
-            renderDescription: () => null,
-          }
+        ? {}
         : {
-            renderDescription: (
-              thread: (typeof threads)[number],
-              { projectTitle }: { projectTitle?: string },
-            ) => {
+            renderDescription: (thread: (typeof threads)[number], { projectTitle }: { projectTitle?: string }) => {
               const modelInstanceId =
                 thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
               const providerEntry =
