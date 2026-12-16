@@ -225,13 +225,24 @@ function CodexAdditionalHomes(props: {
               <DraftInput
                 id={`${props.idPrefix}-additional-home-label-${home.id}`}
                 size="sm"
+                className="w-32"
                 value={home.label ?? ""}
                 onCommit={(label) => update(home.id, { label })}
                 placeholder={gt("Account label")}
                 disabled={props.disabled}
                 aria-label={gt("Codex account label {number}", { number: index + 1 })}
               />
-              <div className="text-xs text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className={
+                    accountStates[index] === "authenticated"
+                      ? "size-2 rounded-full bg-success"
+                      : accountStates[index] === "unauthenticated"
+                        ? "size-2 rounded-full bg-destructive"
+                        : "size-2 rounded-full bg-muted-foreground/40"
+                  }
+                />
                 {accountStates[index] === "authenticated"
                   ? gt("Authenticated")
                   : accountStates[index] === "unauthenticated"
