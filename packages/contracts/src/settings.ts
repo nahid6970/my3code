@@ -49,6 +49,7 @@ import {
   PreviewZoomFactor,
 } from "./preview.ts";
 import {
+  defaultInstanceIdForDriver,
   ProviderInstanceConfig,
   ProviderInstanceId,
   ProviderDriverKind,
@@ -1739,14 +1740,6 @@ const defaultEnabledForDriver = (driver: ProviderDriverKind): boolean =>
 export const resolveProviderInstanceEnabled = (
   instance: Pick<ProviderInstanceConfig, "driver" | "enabled" | "config">,
 ): boolean => {
-  const config = instance.config;
-  if (
-    instance.driver === ProviderDriverKind.make("codex") &&
-    config !== null &&
-    typeof config === "object" &&
-    (config as Record<string, unknown>).useAdditionalHomesOnly === true &&
-    (config as Record<string, unknown>).additionalHomes !== undefined
-  ) return false;
   const configEnabled = providerInstanceConfigEnabledFlag(instance.config);
   if (instance.enabled === false || configEnabled === false) {
     return false;
@@ -1798,8 +1791,20 @@ export const resolveProjectProviderInstanceEnabled = (
     : undefined;
   const additionalHome = additionalCodexHomeForInstance(settings, instanceId);
   if (instanceConfig === undefined && additionalHome !== undefined) {
-    return resolveProviderInstanceEnabled(additionalHome.parent) && additionalHome.enabled;
+    const config = additionalHome.parent.config;
+    const additionalOnly =
+      config !== null &&
+      typeof config === "object" &&
+      (config as Record<string, unknown>).useAdditionalHomesOnly === true;
+    return (additionalOnly || resolveProviderInstanceEnabled(additionalHome.parent)) && additionalHome.enabled;
   }
+  if (
+    instanceConfig?.driver === ProviderDriverKind.make("codex") &&
+    instanceId === defaultInstanceIdForDriver(ProviderDriverKind.make("codex")) &&
+    instanceConfig.config !== null &&
+    typeof instanceConfig.config === "object" &&
+    (instanceConfig.config as Record<string, unknown>).useAdditionalHomesOnly === true
+  ) return false;
   return instanceConfig !== undefined
     ? resolveProviderInstanceEnabled(instanceConfig)
     : isUnconfiguredDefaultInstanceEnabled(instanceId);

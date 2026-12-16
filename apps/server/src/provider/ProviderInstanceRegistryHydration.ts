@@ -114,7 +114,11 @@ export const deriveProviderInstanceConfigMap = (
       const folderName = home.homePath.trim().split(/[\\/]/).filter(Boolean).at(-1) ?? home.id;
       const label =
         typeof home.label === "string" && home.label.trim() ? home.label.trim() : folderName;
-      const enabled = resolveProviderInstanceEnabled(instance) && home.enabled === true;
+      const additionalOnly =
+        config !== null &&
+        typeof config === "object" &&
+        (config as Record<string, unknown>).useAdditionalHomesOnly === true;
+      const enabled = (additionalOnly || resolveProviderInstanceEnabled(instance)) && home.enabled === true;
       const accountConfig = {
         ...config,
         enabled,
