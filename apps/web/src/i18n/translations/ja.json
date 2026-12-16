@@ -13048,5 +13048,11 @@
   "3fa5c58e99e2de25": "Hide from sidebar",
   "fd60c87ad8a349b4": "Keep this project and its threads out of the sidebar.",
   "20f4581970fe27fb": "Sidebar settings",
-  "28c19eb874476a0d": "Show Hidden Projects"
+  "28c19eb874476a0d": "Show Hidden Projects",
+
+  "04353221ae5bed77": "Additional Codex accounts",
+  "4aa7694b87c032f2": "Add Codex account",
+  "7f42a7d14c8f1ec2": "Codex home path {number}",
+  "5d746cdee3e9faff": "Enable Codex account {number}",
+  "6994ab025f0538a8": "Remove Codex account {number}"
 }

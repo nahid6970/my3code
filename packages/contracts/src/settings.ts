@@ -757,6 +757,19 @@ export function makeProviderSettingsSchema<const Fields extends Schema.Struct.Fi
 
 export const CodexSettings = makeProviderSettingsSchema(
   {
+    additionalHomes: Schema.Array(
+      Schema.Struct({
+        id: TrimmedNonEmptyString.check(
+          Schema.isMaxLength(12),
+          Schema.isPattern(/^[a-zA-Z0-9_-]+$/),
+        ),
+        homePath: TrimmedString,
+        enabled: Schema.Boolean,
+      }),
+    ).pipe(
+      Schema.withDecodingDefault(Effect.succeed([])),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
     setupMode: Schema.optionalKey(Schema.Literals(["managed", "existing"])).pipe(
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
@@ -1728,6 +1741,35 @@ export const resolveProviderInstanceEnabled = (
   return instance.enabled ?? configEnabled ?? defaultEnabledForDriver(instance.driver);
 };
 
+const additionalCodexHomeForInstance = (
+  settings: Pick<ServerSettings, "providerInstances">,
+  instanceId: ProviderInstanceId,
+): { readonly parent: ProviderInstanceConfig; readonly enabled: boolean } | undefined => {
+  for (const [parentId, parent] of Object.entries(settings.providerInstances)) {
+    if (parent.driver !== ProviderDriverKind.make("codex")) continue;
+    const config = parent.config;
+    if (config === null || typeof config !== "object") continue;
+    const homes = (config as Record<string, unknown>).additionalHomes;
+    if (!Array.isArray(homes)) continue;
+    for (const candidate of homes) {
+      if (candidate === null || typeof candidate !== "object") continue;
+      const home = candidate as { id?: unknown; homePath?: unknown; enabled?: unknown };
+      if (
+        typeof home.id !== "string" ||
+        !/^[a-zA-Z0-9_-]{1,12}$/.test(home.id) ||
+        typeof home.homePath !== "string" ||
+        home.homePath.trim() === ""
+      )
+        continue;
+      const derivedId = `${parentId.slice(0, 44)}_home_${home.id}`;
+      if (derivedId === instanceId) {
+        return { parent, enabled: home.enabled === true };
+      }
+    }
+  }
+  return undefined;
+};
+
 export const resolveProjectProviderInstanceEnabled = (
   settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
   projectId: ProjectId | null,
@@ -1741,6 +1783,10 @@ export const resolveProjectProviderInstanceEnabled = (
   const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
     ? settings.providerInstances[instanceId]
     : undefined;
+  const additionalHome = additionalCodexHomeForInstance(settings, instanceId);
+  if (instanceConfig === undefined && additionalHome !== undefined) {
+    return resolveProviderInstanceEnabled(additionalHome.parent) && additionalHome.enabled;
+  }
   return instanceConfig !== undefined
     ? resolveProviderInstanceEnabled(instanceConfig)
     : isUnconfiguredDefaultInstanceEnabled(instanceId);

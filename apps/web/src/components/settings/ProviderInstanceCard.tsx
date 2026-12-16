@@ -164,6 +164,103 @@ function readConfigString(config: unknown, key: string): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
+function readAdditionalCodexHomes(config: unknown): ReadonlyArray<CodexAdditionalHome> {
+  if (config === null || typeof config !== "object") return [];
+  const homes = (config as Record<string, unknown>).additionalHomes;
+  if (!Array.isArray(homes)) return [];
+  return homes.filter((candidate): candidate is CodexAdditionalHome => {
+    if (candidate === null || typeof candidate !== "object") return false;
+    const home = candidate as Record<string, unknown>;
+    return (
+      typeof home.id === "string" &&
+      typeof home.homePath === "string" &&
+      typeof home.enabled === "boolean"
+    );
+  });
+}
+
+interface CodexAdditionalHome {
+  readonly id: string;
+  readonly homePath: string;
+  readonly enabled: boolean;
+}
+
+function CodexAdditionalHomes(props: {
+  readonly homes: ReadonlyArray<CodexAdditionalHome>;
+  readonly idPrefix: string;
+  readonly disabled?: boolean;
+  readonly onChange: (homes: ReadonlyArray<CodexAdditionalHome>) => void;
+}) {
+  const gt = useGT();
+  const update = (id: string, patch: Partial<CodexAdditionalHome>) =>
+    props.onChange(props.homes.map((home) => (home.id === id ? { ...home, ...patch } : home)));
+
+  return (
+    <SettingsSection title={gt("Additional Codex accounts")}>
+      {props.homes.map((home, index) => (
+        <SettingsRow
+          key={home.id}
+          title={gt("Codex home path")}
+          control={
+            <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-auto">
+              <DraftInput
+                id={`${props.idPrefix}-additional-home-${home.id}`}
+                size="sm"
+                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
+                value={home.homePath}
+                onCommit={(homePath) => update(home.id, { homePath })}
+                placeholder="~/.codex-work"
+                spellCheck={false}
+                disabled={props.disabled}
+                aria-label={gt("Codex home path {number}", { number: index + 1 })}
+              />
+              <Switch
+                checked={home.enabled}
+                disabled={props.disabled}
+                onCheckedChange={(enabled) => update(home.id, { enabled: Boolean(enabled) })}
+                aria-label={gt("Enable Codex account {number}", { number: index + 1 })}
+              />
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost-destructive"
+                disabled={props.disabled}
+                onClick={() =>
+                  props.onChange(props.homes.filter((candidate) => candidate.id !== home.id))
+                }
+                aria-label={gt("Remove Codex account {number}", { number: index + 1 })}
+              >
+                <Trash2Icon />
+              </Button>
+            </div>
+          }
+        />
+      ))}
+      <div className="flex justify-end px-3 py-2 sm:px-4">
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          disabled={props.disabled}
+          onClick={() =>
+            props.onChange([
+              ...props.homes,
+              {
+                id: globalThis.crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+                homePath: "",
+                enabled: true,
+              },
+            ])
+          }
+        >
+          <PlusIcon />
+          {gt("Add Codex account")}
+        </Button>
+      </div>
+    </SettingsSection>
+  );
+}
+
 /** Preserve explicit empty arrays/objects; clearing a custom list differs from selecting driver defaults. */
 function nextConfigBlobWithValue(
   config: unknown,
@@ -1435,6 +1532,21 @@ export function ProviderInstanceCard({
         >
           {runtimeFields}
         </SettingsSection>
+      ) : null}
+
+      {instance.driver === "codex" ? (
+        <CodexAdditionalHomes
+          homes={readAdditionalCodexHomes(instance.config)}
+          idPrefix={`provider-instance-${instanceId}`}
+          disabled={readOnly || instanceLocks?.configKeys.has("additionalHomes")}
+          onChange={(homes) => {
+            const config =
+              instance.config !== null && typeof instance.config === "object"
+                ? { ...(instance.config as Record<string, unknown>) }
+                : {};
+            updateConfig({ ...config, additionalHomes: homes });
+          }}
+        />
       ) : null}
 
       <SettingsSection

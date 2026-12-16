@@ -64,24 +64,68 @@ export const deriveProviderInstanceConfigMap = (
     merged[instanceId] = { driver: driver.driverKind };
   }
 
+  const applyProjectEnabledOverrides = () => {
+    for (const overrides of Object.values(settings.projectSettingsOverrides)) {
+      for (const [rawInstanceId, projectOverride] of Object.entries(
+        overrides?.providerInstances ?? {},
+      )) {
+        if (projectOverride.enabled !== true) continue;
+        const instanceId = rawInstanceId as ProviderInstanceId;
+        const existing = merged[instanceId];
+        if (existing === undefined || resolveProviderInstanceEnabled(existing)) continue;
+        merged[instanceId] = {
+          ...existing,
+          enabled: true,
+          ...(providerInstanceConfigEnabledFlag(existing.config) === false
+            ? { config: { ...(existing.config as Record<string, unknown>), enabled: true } }
+            : {}),
+        };
+      }
+    }
+  };
+
   // Probe project-enabled instances even if disabled machine-wide; project threads can still route to them.
-  for (const overrides of Object.values(settings.projectSettingsOverrides)) {
-    for (const [rawInstanceId, projectOverride] of Object.entries(
-      overrides?.providerInstances ?? {},
-    )) {
-      if (projectOverride.enabled !== true) continue;
-      const instanceId = rawInstanceId as ProviderInstanceId;
-      const existing = merged[instanceId];
-      if (existing === undefined || resolveProviderInstanceEnabled(existing)) continue;
-      merged[instanceId] = {
-        ...existing,
-        enabled: true,
-        ...(providerInstanceConfigEnabledFlag(existing.config) === false
-          ? { config: { ...(existing.config as Record<string, unknown>), enabled: true } }
-          : {}),
+  applyProjectEnabledOverrides();
+
+  for (const [rawInstanceId, instance] of Object.entries(merged)) {
+    if (instance.driver !== ProviderDriverKind.make("codex")) continue;
+    const config = instance.config;
+    if (config === null || typeof config !== "object") continue;
+    const homes = (config as Record<string, unknown>).additionalHomes;
+    if (!Array.isArray(homes)) continue;
+    const baseId = rawInstanceId.slice(0, 44);
+    for (const candidate of homes) {
+      if (candidate === null || typeof candidate !== "object") continue;
+      const home = candidate as { id?: unknown; homePath?: unknown; enabled?: unknown };
+      if (
+        typeof home.id !== "string" ||
+        !/^[a-zA-Z0-9_-]{1,12}$/.test(home.id) ||
+        typeof home.homePath !== "string" ||
+        home.homePath.trim() === ""
+      )
+        continue;
+      const accountId = ProviderInstanceId.make(`${baseId}_home_${home.id}`);
+      if (Object.hasOwn(merged, accountId)) continue;
+      const label = home.homePath.trim().split(/[\\/]/).filter(Boolean).at(-1) ?? home.id;
+      const enabled = resolveProviderInstanceEnabled(instance) && home.enabled === true;
+      const accountConfig = {
+        ...config,
+        enabled,
+        homePath: home.homePath.trim(),
+        shadowHomePath: "",
+        additionalHomes: [],
+      };
+      merged[accountId] = {
+        ...instance,
+        displayName: `${instance.displayName?.trim() || "Codex"} · ${label}`,
+        enabled,
+        config: accountConfig,
       };
     }
   }
+
+  // Project overrides can target these derived ids even though they are not stored as instances.
+  applyProjectEnabledOverrides();
 
   return merged as ProviderInstanceConfigMap;
 };
