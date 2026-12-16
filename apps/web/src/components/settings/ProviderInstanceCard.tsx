@@ -220,8 +220,19 @@ function CodexAdditionalHomes(props: {
       {props.homes.map((home, index) => (
         <SettingsRow
           key={home.id}
+          className="@min-[32rem]/settings-row:[&>div]:gap-3"
           title={
-            <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={
+                  accountStates[index] === "authenticated"
+                    ? "size-2 shrink-0 rounded-full bg-success"
+                    : accountStates[index] === "unauthenticated"
+                      ? "size-2 shrink-0 rounded-full bg-destructive"
+                      : "size-2 shrink-0 rounded-full bg-muted-foreground/40"
+                }
+              />
               <DraftInput
                 id={`${props.idPrefix}-additional-home-label-${home.id}`}
                 size="sm"
@@ -232,23 +243,6 @@ function CodexAdditionalHomes(props: {
                 disabled={props.disabled}
                 aria-label={gt("Codex account label {number}", { number: index + 1 })}
               />
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span
-                  aria-hidden="true"
-                  className={
-                    accountStates[index] === "authenticated"
-                      ? "size-2 rounded-full bg-success"
-                      : accountStates[index] === "unauthenticated"
-                        ? "size-2 rounded-full bg-destructive"
-                        : "size-2 rounded-full bg-muted-foreground/40"
-                  }
-                />
-                {accountStates[index] === "authenticated"
-                  ? gt("Authenticated")
-                  : accountStates[index] === "unauthenticated"
-                    ? gt("Not authenticated")
-                    : gt("Authentication status unknown")}
-              </div>
             </div>
           }
           control={
