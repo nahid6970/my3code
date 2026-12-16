@@ -211,16 +211,20 @@ function CodexAdditionalHomes(props: {
 
   return (
     <SettingsSection title={gt("Additional Codex accounts")}>
-      <div className="px-3 pb-2 text-xs text-muted-foreground sm:px-4">
-        {gt("{authenticated} authenticated · {unauthenticated} not authenticated", {
-          authenticated: authenticatedCount,
-          unauthenticated: unauthenticatedCount,
-        })}
+      <div className="flex items-center gap-4 px-3 pb-2 text-xs text-muted-foreground sm:px-4">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2 rounded-full bg-success" />
+          {gt("{count} authenticated", { count: authenticatedCount })}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />
+          {gt("{count} not authenticated", { count: unauthenticatedCount })}
+        </span>
       </div>
       {props.homes.map((home, index) => (
         <SettingsRow
           key={home.id}
-          className="@min-[32rem]/settings-row:[&>div]:gap-3"
+          className="@min-[32rem]/settings-row:[&>div]:grid-cols-[9rem_minmax(0,1fr)] @min-[32rem]/settings-row:[&>div]:gap-3"
           title={
             <div className="flex items-center gap-2">
               <span
@@ -236,7 +240,7 @@ function CodexAdditionalHomes(props: {
               <DraftInput
                 id={`${props.idPrefix}-additional-home-label-${home.id}`}
                 size="sm"
-                className="w-32"
+                className="w-28"
                 value={home.label ?? ""}
                 onCommit={(label) => update(home.id, { label })}
                 placeholder={gt("Account label")}
@@ -246,11 +250,11 @@ function CodexAdditionalHomes(props: {
             </div>
           }
           control={
-            <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-auto">
+            <div className="flex w-full min-w-0 items-center gap-2">
               <DraftInput
                 id={`${props.idPrefix}-additional-home-${home.id}`}
                 size="sm"
-                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
+                className="min-w-0 flex-1"
                 value={home.homePath}
                 onCommit={(homePath) => update(home.id, { homePath })}
                 placeholder="~/.codex-work"
