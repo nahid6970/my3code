@@ -96,7 +96,12 @@ export const deriveProviderInstanceConfigMap = (
     const baseId = rawInstanceId.slice(0, 44);
     for (const candidate of homes) {
       if (candidate === null || typeof candidate !== "object") continue;
-      const home = candidate as { id?: unknown; homePath?: unknown; enabled?: unknown };
+      const home = candidate as {
+        id?: unknown;
+        label?: unknown;
+        homePath?: unknown;
+        enabled?: unknown;
+      };
       if (
         typeof home.id !== "string" ||
         !/^[a-zA-Z0-9_-]{1,12}$/.test(home.id) ||
@@ -106,7 +111,9 @@ export const deriveProviderInstanceConfigMap = (
         continue;
       const accountId = ProviderInstanceId.make(`${baseId}_home_${home.id}`);
       if (Object.hasOwn(merged, accountId)) continue;
-      const label = home.homePath.trim().split(/[\\/]/).filter(Boolean).at(-1) ?? home.id;
+      const folderName = home.homePath.trim().split(/[\\/]/).filter(Boolean).at(-1) ?? home.id;
+      const label =
+        typeof home.label === "string" && home.label.trim() ? home.label.trim() : folderName;
       const enabled = resolveProviderInstanceEnabled(instance) && home.enabled === true;
       const accountConfig = {
         ...config,

@@ -20,10 +20,10 @@ import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   isProviderDriverKind,
+  ProviderInstanceId,
   resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
-  type ProviderInstanceId,
   type AcpRegistryUrlAuthAction,
   type EnvironmentId,
   type ProjectId,
@@ -173,6 +173,7 @@ function readAdditionalCodexHomes(config: unknown): ReadonlyArray<CodexAdditiona
     const home = candidate as Record<string, unknown>;
     return (
       typeof home.id === "string" &&
+      (home.label === undefined || typeof home.label === "string") &&
       typeof home.homePath === "string" &&
       typeof home.enabled === "boolean"
     );
@@ -181,6 +182,7 @@ function readAdditionalCodexHomes(config: unknown): ReadonlyArray<CodexAdditiona
 
 interface CodexAdditionalHome {
   readonly id: string;
+  readonly label?: string;
   readonly homePath: string;
   readonly enabled: boolean;
 }
@@ -188,19 +190,56 @@ interface CodexAdditionalHome {
 function CodexAdditionalHomes(props: {
   readonly homes: ReadonlyArray<CodexAdditionalHome>;
   readonly idPrefix: string;
+  readonly baseInstanceId: ProviderInstanceId;
+  readonly providers: ReadonlyArray<ServerProvider>;
   readonly disabled?: boolean;
   readonly onChange: (homes: ReadonlyArray<CodexAdditionalHome>) => void;
 }) {
   const gt = useGT();
+  const accountStates = props.homes.map((home) => {
+    const providerId = ProviderInstanceId.make(
+      `${String(props.baseInstanceId).slice(0, 44)}_home_${home.id}`,
+    );
+    return props.providers.find((provider) => provider.instanceId === providerId)?.auth.status;
+  });
+  const authenticatedCount = accountStates.filter((status) => status === "authenticated").length;
+  const unauthenticatedCount = accountStates.filter(
+    (status) => status === "unauthenticated",
+  ).length;
   const update = (id: string, patch: Partial<CodexAdditionalHome>) =>
     props.onChange(props.homes.map((home) => (home.id === id ? { ...home, ...patch } : home)));
 
   return (
     <SettingsSection title={gt("Additional Codex accounts")}>
+      <div className="px-3 pb-2 text-xs text-muted-foreground sm:px-4">
+        {gt("{authenticated} authenticated · {unauthenticated} not authenticated", {
+          authenticated: authenticatedCount,
+          unauthenticated: unauthenticatedCount,
+        })}
+      </div>
       {props.homes.map((home, index) => (
         <SettingsRow
           key={home.id}
-          title={gt("Codex home path")}
+          title={
+            <div className="space-y-1">
+              <DraftInput
+                id={`${props.idPrefix}-additional-home-label-${home.id}`}
+                size="sm"
+                value={home.label ?? ""}
+                onCommit={(label) => update(home.id, { label })}
+                placeholder={gt("Account label")}
+                disabled={props.disabled}
+                aria-label={gt("Codex account label {number}", { number: index + 1 })}
+              />
+              <div className="text-xs text-muted-foreground">
+                {accountStates[index] === "authenticated"
+                  ? gt("Authenticated")
+                  : accountStates[index] === "unauthenticated"
+                    ? gt("Not authenticated")
+                    : gt("Authentication status unknown")}
+              </div>
+            </div>
+          }
           control={
             <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-auto">
               <DraftInput
@@ -247,6 +286,7 @@ function CodexAdditionalHomes(props: {
               ...props.homes,
               {
                 id: globalThis.crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+                label: "",
                 homePath: "",
                 enabled: true,
               },
@@ -796,6 +836,7 @@ interface ProviderInstanceCardProps {
   readonly instance: ProviderInstanceConfig;
   readonly driverOption: ProviderClientDefinition | undefined;
   readonly liveProvider: ServerProvider | undefined;
+  readonly providers: ReadonlyArray<ServerProvider>;
   readonly mode: "list" | "editor";
   readonly selected?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
@@ -870,6 +911,7 @@ export function ProviderInstanceCard({
   instance,
   driverOption,
   liveProvider,
+  providers,
   mode,
   selected = false,
   onSelect,
@@ -1538,6 +1580,8 @@ export function ProviderInstanceCard({
         <CodexAdditionalHomes
           homes={readAdditionalCodexHomes(instance.config)}
           idPrefix={`provider-instance-${instanceId}`}
+          baseInstanceId={instanceId}
+          providers={providers}
           disabled={readOnly || instanceLocks?.configKeys.has("additionalHomes")}
           onChange={(homes) => {
             const config =

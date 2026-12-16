@@ -13113,5 +13113,10 @@
   "4aa7694b87c032f2": "Add Codex account",
   "7f42a7d14c8f1ec2": "Codex home path {number}",
   "5d746cdee3e9faff": "Enable Codex account {number}",
-  "6994ab025f0538a8": "Remove Codex account {number}"
+  "6994ab025f0538a8": "Remove Codex account {number}",
+
+  "371c390e61fca4b4": "{authenticated} authenticated · {unauthenticated} not authenticated",
+  "4f8237c7985dacf8": "Account label",
+  "1d248ea7a16ee300": "Codex account label {number}",
+  "65492887faa69df3": "Authentication status unknown"
 }

@@ -763,6 +763,7 @@ export const CodexSettings = makeProviderSettingsSchema(
           Schema.isMaxLength(12),
           Schema.isPattern(/^[a-zA-Z0-9_-]+$/),
         ),
+        label: Schema.optionalKey(TrimmedString),
         homePath: TrimmedString,
         enabled: Schema.Boolean,
       }),
