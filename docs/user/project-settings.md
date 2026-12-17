@@ -21,6 +21,7 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 ## Project icons and multi-repo projects
 
 - **Icons**: In **Settings → Projects**, set an icon, emoji, monogram, or image (applies across checkouts). Without one, T3 Code generates a two-character monogram (or single CJK character) from the project name.
+- **Project path**: Change a project's folder in its settings on web, desktop, or mobile. Saving moves all active and archived threads to the new path, then removes the old project entry. If the destination folder does not exist, T3 Code creates it. If another project already uses that path, T3 Code moves the threads into that project and removes the old entry.
 - **Multiple repositories**: See [Projects with several repositories](./multi-repo-projects.md).
 
 ## Worktree settings
