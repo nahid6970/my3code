@@ -20,10 +20,10 @@ import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   isProviderDriverKind,
-  ProviderInstanceId,
   resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
+  type ProviderInstanceId,
   type AcpRegistryUrlAuthAction,
   type EnvironmentId,
   type ProjectId,
@@ -162,170 +162,6 @@ function readConfigString(config: unknown, key: string): string | null {
   if (config === null || typeof config !== "object") return null;
   const value = (config as Record<string, unknown>)[key];
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-}
-
-function readConfigObject(config: unknown): Record<string, unknown> {
-  return config !== null && typeof config === "object" ? { ...(config as Record<string, unknown>) } : {};
-}
-
-function readConfigBoolean(config: unknown, key: string): boolean {
-  return config !== null && typeof config === "object" && (config as Record<string, unknown>)[key] === true;
-}
-
-function readAdditionalCodexHomes(config: unknown): ReadonlyArray<CodexAdditionalHome> {
-  if (config === null || typeof config !== "object") return [];
-  const homes = (config as Record<string, unknown>).additionalHomes;
-  if (!Array.isArray(homes)) return [];
-  return homes.filter((candidate): candidate is CodexAdditionalHome => {
-    if (candidate === null || typeof candidate !== "object") return false;
-    const home = candidate as Record<string, unknown>;
-    return (
-      typeof home.id === "string" &&
-      (home.label === undefined || typeof home.label === "string") &&
-      typeof home.homePath === "string" &&
-      typeof home.enabled === "boolean"
-    );
-  });
-}
-
-interface CodexAdditionalHome {
-  readonly id: string;
-  readonly label?: string;
-  readonly homePath: string;
-  readonly enabled: boolean;
-}
-
-function CodexAdditionalHomes(props: {
-  readonly homes: ReadonlyArray<CodexAdditionalHome>;
-  readonly idPrefix: string;
-  readonly baseInstanceId: ProviderInstanceId;
-  readonly providers: ReadonlyArray<ServerProvider>;
-  readonly onlyAdditional: boolean;
-  readonly onOnlyAdditionalChange: (enabled: boolean) => void;
-  readonly disabled?: boolean;
-  readonly onChange: (homes: ReadonlyArray<CodexAdditionalHome>) => void;
-}) {
-  const gt = useGT();
-  const accountStates = props.homes.map((home) => {
-    const providerId = ProviderInstanceId.make(
-      `${String(props.baseInstanceId).slice(0, 44)}_home_${home.id}`,
-    );
-    return props.providers.find((provider) => provider.instanceId === providerId)?.auth.status;
-  });
-  const authenticatedCount = accountStates.filter((status) => status === "authenticated").length;
-  const unauthenticatedCount = accountStates.filter(
-    (status) => status === "unauthenticated",
-  ).length;
-  const update = (id: string, patch: Partial<CodexAdditionalHome>) =>
-    props.onChange(props.homes.map((home) => (home.id === id ? { ...home, ...patch } : home)));
-
-  return (
-    <SettingsSection
-      title={gt("Additional Codex accounts")}
-      titleAction={
-        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-          {gt("Use only additional accounts")}
-          <Switch checked={props.onlyAdditional} onCheckedChange={(value) => props.onOnlyAdditionalChange(Boolean(value))} disabled={props.disabled} />
-        </label>
-      }
-    >
-      <div className="flex items-center gap-4 px-3 pb-2 text-xs text-muted-foreground sm:px-4">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2 rounded-full bg-success" />
-          {gt("{count} authenticated", { count: authenticatedCount })}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />
-          {gt("{count} not authenticated", { count: unauthenticatedCount })}
-        </span>
-      </div>
-      {props.homes.map((home, index) => (
-        <SettingsRow
-          key={home.id}
-          className="@min-[32rem]/settings-row:[&>div]:grid-cols-[9rem_minmax(0,1fr)] @min-[32rem]/settings-row:[&>div]:gap-3"
-          title={
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={
-                  accountStates[index] === "authenticated"
-                    ? "size-2 shrink-0 rounded-full bg-success"
-                    : accountStates[index] === "unauthenticated"
-                      ? "size-2 shrink-0 rounded-full bg-destructive"
-                      : "size-2 shrink-0 rounded-full bg-muted-foreground/40"
-                }
-              />
-              <DraftInput
-                id={`${props.idPrefix}-additional-home-label-${home.id}`}
-                size="sm"
-                className="w-28"
-                value={home.label ?? ""}
-                onCommit={(label) => update(home.id, { label })}
-                placeholder={gt("Account label")}
-                disabled={props.disabled}
-                aria-label={gt("Codex account label {number}", { number: index + 1 })}
-              />
-            </div>
-          }
-          control={
-            <div className="flex w-full min-w-0 items-center gap-2">
-              <DraftInput
-                id={`${props.idPrefix}-additional-home-${home.id}`}
-                size="sm"
-                className="min-w-0 flex-1"
-                value={home.homePath}
-                onCommit={(homePath) => update(home.id, { homePath })}
-                placeholder="~/.codex-work"
-                spellCheck={false}
-                disabled={props.disabled}
-                aria-label={gt("Codex home path {number}", { number: index + 1 })}
-              />
-              <Switch
-                checked={home.enabled}
-                disabled={props.disabled}
-                onCheckedChange={(enabled) => update(home.id, { enabled: Boolean(enabled) })}
-                aria-label={gt("Enable Codex account {number}", { number: index + 1 })}
-              />
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost-destructive"
-                disabled={props.disabled}
-                onClick={() =>
-                  props.onChange(props.homes.filter((candidate) => candidate.id !== home.id))
-                }
-                aria-label={gt("Remove Codex account {number}", { number: index + 1 })}
-              >
-                <Trash2Icon />
-              </Button>
-            </div>
-          }
-        />
-      ))}
-      <div className="flex justify-end px-3 py-2 sm:px-4">
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          disabled={props.disabled}
-          onClick={() =>
-            props.onChange([
-              ...props.homes,
-              {
-                id: globalThis.crypto.randomUUID().replaceAll("-", "").slice(0, 12),
-                label: "",
-                homePath: "",
-                enabled: true,
-              },
-            ])
-          }
-        >
-          <PlusIcon />
-          {gt("Add Codex account")}
-        </Button>
-      </div>
-    </SettingsSection>
-  );
 }
 
 /** Preserve explicit empty arrays/objects; clearing a custom list differs from selecting driver defaults. */
@@ -863,7 +699,6 @@ interface ProviderInstanceCardProps {
   readonly instance: ProviderInstanceConfig;
   readonly driverOption: ProviderClientDefinition | undefined;
   readonly liveProvider: ServerProvider | undefined;
-  readonly providers: ReadonlyArray<ServerProvider>;
   readonly mode: "list" | "editor";
   readonly selected?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
@@ -938,7 +773,6 @@ export function ProviderInstanceCard({
   instance,
   driverOption,
   liveProvider,
-  providers,
   mode,
   selected = false,
   onSelect,
@@ -968,12 +802,6 @@ export function ProviderInstanceCard({
   const gt = useGT();
   const m = useMessages();
   const enabled = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
-  const additionalHomes = instance.driver === "codex" ? readAdditionalCodexHomes(instance.config) : [];
-  const onlyAdditional = readConfigBoolean(instance.config, "useAdditionalHomesOnly");
-  const additionalAuthStatuses = additionalHomes.map((home) => {
-    const id = ProviderInstanceId.make(`${String(instanceId).slice(0, 44)}_home_${home.id}`);
-    return providers.find((provider) => provider.instanceId === id)?.auth.status;
-  });
   const effectiveProvider = liveProvider && { ...liveProvider, enabled };
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;
   const statusKey = enabled ? getProviderStatusKey(effectiveProvider) : "disabled";
@@ -1375,23 +1203,10 @@ export function ProviderInstanceCard({
                   {updateProgress ? (
                     gt("Updating · {progress}", { progress: updateProgress })
                   ) : (
-                    onlyAdditional && instance.driver === "codex" ? (
-                      <span className="flex flex-col">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-                          {gt("{count} authenticated", { count: additionalAuthStatuses.filter((status) => status === "authenticated").length })}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-destructive" />
-                          {gt("{count} not authenticated", { count: additionalAuthStatuses.filter((status) => status === "unauthenticated").length })}
-                        </span>
-                      </span>
-                    ) : (
-                      <>
-                        {summary.headline}
-                        {needsAttention && inlineStatusDetail ? ` · ${inlineStatusDetail}` : null}
-                      </>
-                    )
+                    <>
+                      {summary.headline}
+                      {needsAttention && inlineStatusDetail ? ` · ${inlineStatusDetail}` : null}
+                    </>
                   )}
                 </span>
               </ProviderStatusDiagnostic>
@@ -1530,20 +1345,6 @@ export function ProviderInstanceCard({
 
   return (
     <>
-      {instance.driver === "codex" ? (
-        <CodexAdditionalHomes
-          homes={readAdditionalCodexHomes(instance.config)}
-          idPrefix={`provider-instance-${instanceId}`}
-          baseInstanceId={instanceId}
-          providers={providers}
-          onlyAdditional={readConfigBoolean(instance.config, "useAdditionalHomesOnly")}
-          onOnlyAdditionalChange={(enabled) => updateConfig({ ...readConfigObject(instance.config), useAdditionalHomesOnly: enabled })}
-          disabled={readOnly || instanceLocks?.configKeys.has("additionalHomes")}
-          onChange={(homes) => updateConfig({ ...readConfigObject(instance.config), additionalHomes: homes })}
-        />
-      ) : null}
-
-      {instance.driver !== "codex" || !readConfigBoolean(instance.config, "useAdditionalHomesOnly") ? (
       <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
         <SettingsRow title={gt("Status")} status={statusContent} />
         <SettingsRow
@@ -1576,7 +1377,6 @@ export function ProviderInstanceCard({
           }
         />
       </SettingsSection>
-      ) : null}
 
       {setup || environmentFields.length > 0 ? (
         <SettingsSection title={gt("Setup")}>
