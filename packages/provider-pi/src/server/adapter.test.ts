@@ -557,6 +557,7 @@ const makeAdapter = Effect.fnUntraced(function* (
   launchArgs = "",
   forkFake?: FakePi,
   continuationRequests?: PiAdapterV2Options["continuationRequests"],
+  autoContinueOnTruncatedResponse = false,
 ) {
   const spawner =
     forkFake === undefined
@@ -572,7 +573,13 @@ const makeAdapter = Effect.fnUntraced(function* (
       displayName: undefined,
       enabled: true,
       environment: [],
-      config: { enabled: true, binaryPath: "pi", launchArgs, customModels: [] },
+      config: {
+        enabled: true,
+        binaryPath: "pi",
+        launchArgs,
+        autoContinueOnTruncatedResponse,
+        customModels: [],
+      },
     }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(HostProcess.Environment, {}),
@@ -584,7 +591,13 @@ const makeAdapter = Effect.fnUntraced(function* (
   }
   return yield* makePiAdapterV2({
     instanceId: PI_INSTANCE_ID,
-    settings: { enabled: true, binaryPath: "pi", launchArgs, customModels: [] },
+    settings: {
+      enabled: true,
+      binaryPath: "pi",
+      launchArgs,
+      autoContinueOnTruncatedResponse,
+      customModels: [],
+    },
     environment: {},
   }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
 });
@@ -597,8 +610,15 @@ const openRuntime = Effect.fnUntraced(function* (
   forkFake?: FakePi,
   continuationRequests?: PiAdapterV2Options["continuationRequests"],
   initialNativeThreadId?: string,
+  autoContinueOnTruncatedResponse = false,
 ) {
-  const adapter = yield* makeAdapter(fake, "", forkFake, continuationRequests);
+  const adapter = yield* makeAdapter(
+    fake,
+    "",
+    forkFake,
+    continuationRequests,
+    autoContinueOnTruncatedResponse,
+  );
   const runtime = yield* adapter.openSession({
     threadId,
     providerSessionId,
@@ -6983,6 +7003,236 @@ describe("PiAdapterV2", () => {
       const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
       assert.isTrue(terminal.type === "turn.terminal" && terminal.status === "interrupted");
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "does not auto-continue a truncated response error when the Pi setting is disabled",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const { runtime, takeEvent } = yield* openRuntime(fake);
+        const providerThread = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        yield* startTurn(runtime, providerThread);
+        yield* fake.takeRequest("prompt");
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            stopReason: "error",
+            errorMessage: "Incomplete JSON segment at the end",
+            content: [],
+          },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+
+        const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
+        assert.isTrue(
+          terminal.type === "turn.terminal" &&
+            terminal.status === "failed" &&
+            terminal.failure?.message === "Incomplete JSON segment at the end",
+        );
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "auto-continues a truncated response error when the Pi setting is enabled",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const { runtime, takeEvent } = yield* openRuntime(
+          fake,
+          "default",
+          THREAD_ID,
+          SESSION_ID,
+          undefined,
+          undefined,
+          undefined,
+          true,
+        );
+        const providerThread = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        yield* startTurn(runtime, providerThread);
+        yield* fake.takeRequest("prompt");
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            stopReason: "error",
+            errorMessage: "Incomplete JSON segment at the end",
+            content: [],
+          },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+
+                const retrying = yield* takeEvent(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "error" &&
+            event.turnItem.status === "running",
+        );
+        assert.isTrue(
+          retrying.type === "turn_item.updated" &&
+            retrying.turnItem.type === "error" &&
+            retrying.turnItem.title === "Provider retry" &&
+            retrying.turnItem.failure.message === "Incomplete JSON segment at the end" &&
+            retrying.turnItem.retry?.attempt === 1 &&
+            retrying.turnItem.retry.maxAttempts === 3,
+        );
+
+        yield* TestClock.adjust(Duration.millis(500));
+        const continuePrompt = yield* fake.takeRequest("prompt");
+        assert.equal(continuePrompt["message"], "continue");
+        assert.equal(continuePrompt["streamingBehavior"], "steer");
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_update",
+          assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "resumed" },
+        });
+        yield* fake.emit({
+          type: "message_end",
+          message: { role: "assistant", stopReason: "stop", content: [] },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+
+        const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
+        assert.isTrue(terminal.type === "turn.terminal" && terminal.status === "completed");
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "stops auto-continuing after max attempts for repeated truncated response errors",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const { runtime, takeEvent } = yield* openRuntime(
+          fake,
+          "default",
+          THREAD_ID,
+          SESSION_ID,
+          undefined,
+          undefined,
+          undefined,
+          true,
+        );
+        const providerThread = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        yield* startTurn(runtime, providerThread);
+        yield* fake.takeRequest("prompt");
+
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          yield* fake.emit({ type: "agent_start" });
+          yield* fake.emit({
+            type: "message_end",
+            message: {
+              role: "assistant",
+              stopReason: "error",
+              errorMessage: "Incomplete JSON segment at the end",
+              content: [],
+            },
+          });
+          yield* fake.emit({ type: "agent_settled" });
+          yield* takeEvent(
+            (event) =>
+              event.type === "turn_item.updated" &&
+              event.turnItem.type === "error" &&
+              event.turnItem.status === "running" &&
+              event.turnItem.retry?.attempt === attempt,
+          );
+          yield* TestClock.adjust(Duration.millis(500));
+          const retryPrompt = yield* fake.takeRequest("prompt");
+          assert.equal(retryPrompt["message"], "continue");
+        }
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            stopReason: "error",
+            errorMessage: "Incomplete JSON segment at the end",
+            content: [],
+          },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+
+        const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
+        assert.isTrue(
+          terminal.type === "turn.terminal" &&
+            terminal.status === "failed" &&
+            terminal.failure?.message === "Incomplete JSON segment at the end" &&
+            terminal.retry?.attempt === 3 &&
+            terminal.retry.maxAttempts === 3,
+        );
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "stops pending truncated-response auto-continue when the user interrupts",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const { runtime, takeEvent } = yield* openRuntime(
+          fake,
+          "default",
+          THREAD_ID,
+          SESSION_ID,
+          undefined,
+          undefined,
+          undefined,
+          true,
+        );
+        const providerThread = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        yield* startTurn(runtime, providerThread);
+        yield* fake.takeRequest("prompt");
+        const runningTurn = yield* takeEvent(
+          (event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.status === "running",
+        );
+        const providerTurnId =
+          runningTurn.type === "provider_turn.updated" ? runningTurn.providerTurn.id : undefined;
+        assert.isDefined(providerTurnId);
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            stopReason: "error",
+            errorMessage: "Incomplete JSON segment at the end",
+            content: [],
+          },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+        yield* takeEvent(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "error" &&
+            event.turnItem.status === "running",
+        );
+
+        yield* runtime.interruptTurn({ providerThread, providerTurnId: providerTurnId! });
+        const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
+        assert.isTrue(terminal.type === "turn.terminal" && terminal.status === "interrupted");
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
   it.effect("keeps extension-started compaction and recovery in the settled turn", () =>

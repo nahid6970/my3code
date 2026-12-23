@@ -101,6 +101,14 @@ const PI_UNSOLICITED_ACTIVITY_ERROR =
   "Pi started agent work outside an active T3 turn. The session was stopped to prevent invisible tool execution.";
 const SETTLE_PROBE_MAX_ATTEMPTS = 3;
 const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
+const PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS = 3;
+const PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY = Duration.millis(500);
+const PI_TRUNCATED_RESPONSE_ERROR_PATTERN =
+  /incomplete json segment at the end|unexpected end of json input|json stream terminated|unterminated string in json/i;
+
+function isTruncatedPiResponseError(failure: OrchestrationV2ProviderFailure | null): boolean {
+  return failure !== null && PI_TRUNCATED_RESPONSE_ERROR_PATTERN.test(failure.message);
+}
 
 const PiProviderCapabilitiesV2 = {
   runtimePolicy: { enforcement: "client-boundary" },
@@ -395,6 +403,8 @@ interface ActivePiTurn {
   rejectedPromptFailure: ReturnType<typeof makeProviderFailure> | null;
   /** Steers Pi queued in send order; it reads them at a step boundary, after running tools return. */
   readonly unreadSteers: Array<MessageId>;
+  autoContinueAttempts: number;
+  autoContinueFiber: Fiber.Fiber<void> | null;
   stopTreeRefs?: PiTurnTreeRefs | null;
   /** The provider/model Pi reported on its latest assistant message. */
   reportedModel?: string;
@@ -2116,6 +2126,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             turn.activeProviderRetry = null;
           }
         }
+        if (turn.autoContinueFiber !== null) {
+          const autoContinueFiber = turn.autoContinueFiber;
+          turn.autoContinueFiber = null;
+          yield* Fiber.interrupt(autoContinueFiber);
+        }
         yield* cancelPendingPrompts(completedAt);
         // Stop clears Pi's queue, so an unread steer was dropped; otherwise Pi read it before settling.
         for (const messageId of turn.unreadSteers.splice(0)) {
@@ -2603,6 +2618,89 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               return;
             }
             if (turn !== null) {
+              const turnFailure = turn.rejectedPromptFailure ?? turn.failure;
+              if (
+                options.settings.autoContinueOnTruncatedResponse &&
+                !turn.interrupted &&
+                event["aborted"] !== true &&
+                !closed &&
+                !stopRequested &&
+                turn.autoContinueAttempts < PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS &&
+                isTruncatedPiResponseError(turnFailure)
+              ) {
+                const attempt = turn.autoContinueAttempts + 1;
+                const emittedAt = yield* DateTime.now;
+                const currentRetry = turn.activeProviderRetry;
+                const providerRetry = {
+                  retry: {
+                    attempt,
+                    maxAttempts: PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS,
+                    retryDelayMs: Duration.toMillis(PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY),
+                  },
+                  failure: makeProviderFailure({
+                    message: turnFailure!.message,
+                    class: "provider_error",
+                    retryable: true,
+                  }),
+                  startedAt: currentRetry?.startedAt ?? emittedAt,
+                  itemOrdinal:
+                    currentRetry?.itemOrdinal ??
+                    itemOrdinal(turn, `terminal-failure:${turn.providerTurn.id}`),
+                } satisfies PiProviderRetryState;
+                turn.autoContinueAttempts = attempt;
+                turn.failure = null;
+                turn.nativeAborted = false;
+                turn.settleWhenIdle = false;
+                turn.settleProbeGeneration += 1;
+                turn.activeProviderRetry = providerRetry;
+                yield* emitProviderRetry(turn, providerRetry, "running", emittedAt);
+                const expectedTurnId = turn.providerTurn.id;
+                const retryFiber = yield* Effect.sleep(PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY).pipe(
+                  Effect.andThen(
+                    sessionEventPermit.withPermits(1)(
+                      Effect.gen(function* () {
+                        const active = threadState?.activeTurn;
+                        if (
+                          closed ||
+                          stopRequested ||
+                          active === null ||
+                          active === undefined ||
+                          active.providerTurn.id !== expectedTurnId ||
+                          active.interrupted
+                        ) {
+                          return;
+                        }
+                        active.autoContinueFiber = null;
+                        yield* sendPrompt({
+                          providerTurnId: expectedTurnId,
+                          kind: "steer",
+                          record: {
+                            type: "prompt",
+                            message: "continue",
+                            streamingBehavior: "steer",
+                          },
+                        });
+                      }),
+                    ),
+                  ),
+                  Effect.catchCause((cause) =>
+                    Cause.hasInterruptsOnly(cause)
+                      ? Effect.void
+                      : Queue.offer(connection.events, {
+                          type: "t3.auto_continue_failed",
+                          providerTurnId: expectedTurnId,
+                          failure: makeProviderFailure({
+                            message: Cause.pretty(cause),
+                            class: "provider_error",
+                            retryable: false,
+                          }),
+                        }),
+                  ),
+                  Effect.forkIn(scope),
+                );
+                turn.autoContinueFiber = retryFiber;
+                return;
+              }
               turn.nativeAborted = event["aborted"] === true;
               turn.settleWhenIdle = true;
               turn.settleProbeGeneration += 1;
@@ -2782,6 +2880,15 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           case "t3.rollback_barrier": {
             if (rollbackBarrier !== null && event["barrier"] === rollbackBarrier)
               yield* Deferred.succeed(rollbackBarrier, undefined);
+            return;
+          }
+          case "t3.auto_continue_failed": {
+            if (turn === null || turn.providerTurn.id !== event["providerTurnId"] || state === null) {
+              return;
+            }
+            const failure = event["failure"] as OrchestrationV2ProviderFailure;
+            turn.failure = failure;
+            yield* finalizeTurn(state);
             return;
           }
           case "t3.settle_probe": {
@@ -3595,6 +3702,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               failure: null,
               rejectedPromptFailure: null,
               unreadSteers: [],
+              autoContinueAttempts: 0,
+              autoContinueFiber: null,
             };
             // Lock only install/send/start events; correlated setup must leave the pump free for dialogs.
             while (true) {
@@ -3768,6 +3877,20 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               return yield* protocolError(`Pi turn ${interruptInput.providerTurnId} is not active`);
             }
             turn.interrupted = true;
+            if (turn.autoContinueFiber !== null) {
+              const autoContinueFiber = turn.autoContinueFiber;
+              turn.autoContinueFiber = null;
+              yield* Fiber.interrupt(autoContinueFiber);
+              yield* sessionEventPermit.withPermits(1)(
+                Effect.gen(function* () {
+                  const state = threadState;
+                  if (state?.activeTurn === turn) {
+                    yield* finalizeTurn(state);
+                  }
+                }),
+              );
+              return;
+            }
             if (
               interruptInput.requestRuntimeRestart === true ||
               turn.settleWhenIdle ||

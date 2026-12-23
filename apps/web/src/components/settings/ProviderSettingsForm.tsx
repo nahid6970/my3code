@@ -220,6 +220,13 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
     "Additional CLI arguments passed to pi --mode rpc on session start.",
     msg("Additional CLI arguments passed to pi --mode rpc on session start."),
   ],
+  ["Auto-continue on truncated responses", msg("Auto-continue on truncated responses")],
+  [
+    'Automatically send "continue" when Pi stops with a truncated stream error such as "Incomplete JSON segment at the end".',
+    msg(
+      'Automatically send "continue" when Pi stops with a truncated stream error such as "Incomplete JSON segment at the end".',
+    ),
+  ],
   [
     "Scoped to one repository, project, or workspace. Create it in that item's Bitbucket settings.",
     msg(

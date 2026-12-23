@@ -29,13 +29,22 @@ export const PiSettings = makeProviderSettingsSchema(
         providerSettingsForm: { clearWhenEmpty: "omit" },
       }),
     ),
+    autoContinueOnTruncatedResponse: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({
+        title: "Auto-continue on truncated responses",
+        description:
+          'Automatically send "continue" when Pi stops with a truncated stream error such as "Incomplete JSON segment at the end".',
+        providerSettingsForm: { control: "switch" },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
   {
-    order: ["binaryPath", "launchArgs"],
+    order: ["binaryPath", "launchArgs", "autoContinueOnTruncatedResponse"],
   },
 );
 export type PiSettings = typeof PiSettings.Type;
