@@ -1,5 +1,9 @@
 # Recent Handoff
 
+## 2026-12-23
+
+- **Pi response recovery** — The Pi provider can optionally auto-continue after truncated or malformed response failures, including `MALFORMED_RESPONSE` and `MALFORMED_FUNCTION_CALL`. The setting is off by default; enabled retries send `continue` up to 3 times with a 500 ms delay and stop when the user interrupts.
+
 ## Latest Implementation
 
 - **Pi truncated-response auto-continue** — Added an off-by-default `Auto-continue on truncated responses` switch in Pi provider settings. When enabled and Pi stops with a truncated or malformed response error such as `Incomplete JSON segment at the end`, `MALFORMED_RESPONSE`, or `MALFORMED_FUNCTION_CALL`, the Pi adapter keeps the turn open, reports retry progress, and sends `continue` to Pi up to 3 times (500 ms delay), cancelling cleanly on user interrupt.
