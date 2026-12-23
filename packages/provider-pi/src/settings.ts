@@ -34,7 +34,7 @@ export const PiSettings = makeProviderSettingsSchema(
       Schema.annotateKey({
         title: "Auto-continue on truncated responses",
         description:
-          'Automatically send "continue" when Pi stops with a truncated stream error such as "Incomplete JSON segment at the end".',
+          'Automatically send "continue" when Pi stops with a truncated or malformed response error such as "Incomplete JSON segment at the end" or "MALFORMED_RESPONSE".',
         providerSettingsForm: { control: "switch" },
       }),
     ),

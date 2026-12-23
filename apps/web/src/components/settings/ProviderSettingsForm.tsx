@@ -222,9 +222,9 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ],
   ["Auto-continue on truncated responses", msg("Auto-continue on truncated responses")],
   [
-    'Automatically send "continue" when Pi stops with a truncated stream error such as "Incomplete JSON segment at the end".',
+    'Automatically send "continue" when Pi stops with a truncated or malformed response error such as "Incomplete JSON segment at the end" or "MALFORMED_RESPONSE".',
     msg(
-      'Automatically send "continue" when Pi stops with a truncated stream error such as "Incomplete JSON segment at the end".',
+      'Automatically send "continue" when Pi stops with a truncated or malformed response error such as "Incomplete JSON segment at the end" or "MALFORMED_RESPONSE".',
     ),
   ],
   [

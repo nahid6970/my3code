@@ -7181,6 +7181,84 @@ describe("PiAdapterV2", () => {
       }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  it.effect("auto-continues MALFORMED_RESPONSE after Pi exhausts retries", () =>
+    Effect.gen(function* () {
+      const fake = yield* makeFakePi;
+      const { runtime, takeEvent } = yield* openRuntime(
+        fake,
+        "default",
+        THREAD_ID,
+        SESSION_ID,
+        undefined,
+        undefined,
+        undefined,
+        true,
+      );
+      const providerThread = yield* runtime.ensureThread({
+        threadId: THREAD_ID,
+        modelSelection: modelSelection("default"),
+        runtimePolicy,
+      });
+      yield* startTurn(runtime, providerThread);
+      yield* fake.takeRequest("prompt");
+
+      yield* fake.emit({ type: "agent_start" });
+      yield* fake.emit({
+        type: "auto_retry_start",
+        attempt: 3,
+        maxAttempts: 3,
+        delayMs: 3_000,
+        errorMessage: "Provider stopped with: MALFORMED_RESPONSE",
+      });
+      yield* fake.emit({
+        type: "auto_retry_end",
+        success: false,
+        attempt: 3,
+        finalError: "Provider stopped with: MALFORMED_RESPONSE",
+      });
+      yield* takeEvent(
+        (event) =>
+          event.type === "turn_item.updated" &&
+          event.turnItem.type === "error" &&
+          event.turnItem.status === "failed",
+      );
+      yield* fake.emit({ type: "agent_settled" });
+
+      const retrying = yield* takeEvent(
+        (event) =>
+          event.type === "turn_item.updated" &&
+          event.turnItem.type === "error" &&
+          event.turnItem.status === "running",
+      );
+      assert.isTrue(
+        retrying.type === "turn_item.updated" &&
+          retrying.turnItem.type === "error" &&
+          retrying.turnItem.failure.message === "Provider stopped with: MALFORMED_RESPONSE" &&
+          retrying.turnItem.retry?.attempt === 1 &&
+          retrying.turnItem.retry.maxAttempts === 3,
+      );
+
+      yield* TestClock.adjust(Duration.millis(500));
+      const continuePrompt = yield* fake.takeRequest("prompt");
+      assert.equal(continuePrompt["message"], "continue");
+      assert.equal(continuePrompt["streamingBehavior"], "steer");
+
+      yield* fake.emit({ type: "agent_start" });
+      yield* fake.emit({
+        type: "message_update",
+        assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "resumed" },
+      });
+      yield* fake.emit({
+        type: "message_end",
+        message: { role: "assistant", stopReason: "stop", content: [] },
+      });
+      yield* fake.emit({ type: "agent_settled" });
+
+      const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
+      assert.isTrue(terminal.type === "turn.terminal" && terminal.status === "completed");
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect(
     "stops pending truncated-response auto-continue when the user interrupts",
     () =>

@@ -2,7 +2,7 @@
 
 ## Latest Implementation
 
-- **Pi truncated-response auto-continue** — Added an off-by-default `Auto-continue on truncated responses` switch in Pi provider settings. When enabled and Pi stops with a truncated stream error such as `Incomplete JSON segment at the end`, the Pi adapter keeps the turn open, reports retry progress, and sends `continue` to Pi up to 3 times (500 ms delay), cancelling cleanly on user interrupt.
+- **Pi truncated-response auto-continue** — Added an off-by-default `Auto-continue on truncated responses` switch in Pi provider settings. When enabled and Pi stops with a truncated or malformed response error such as `Incomplete JSON segment at the end`, `MALFORMED_RESPONSE`, or `MALFORMED_FUNCTION_CALL`, the Pi adapter keeps the turn open, reports retry progress, and sends `continue` to Pi up to 3 times (500 ms delay), cancelling cleanly on user interrupt.
 - **Hide sidebar projects** — Project settings can hide a project and its threads from the sidebar. The sidebar settings menu has a `Show Hidden Projects` toggle, and right-clicking a project offers Hide/Unhide. The hidden-project list and toggle persist in device UI state.
 - **F2 recent thread switcher** — F2 opens a command-palette view containing only recent threads. Each row's relative timestamp uses the same latest message/open activity as its sort order. Rows use each thread project's favicon or icon; F2 on a focused sidebar row remains the existing rename action. The shortcut is configurable as `threadSwitcher.open`.
 - **Sidebar project name search** — Project groups also match each query word anywhere in the normalized displayed name, in any order and including inside underscore-separated names such as `myhome_convex` (`convex home`).

@@ -104,7 +104,7 @@ const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
 const PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS = 3;
 const PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY = Duration.millis(500);
 const PI_TRUNCATED_RESPONSE_ERROR_PATTERN =
-  /incomplete json segment at the end|unexpected end of json input|json stream terminated|unterminated string in json/i;
+  /incomplete json segment at the end|unexpected end of json input|json stream terminated|unterminated string in json|malformed_response|malformed_function_call/i;
 
 function isTruncatedPiResponseError(failure: OrchestrationV2ProviderFailure | null): boolean {
   return failure !== null && PI_TRUNCATED_RESPONSE_ERROR_PATTERN.test(failure.message);
