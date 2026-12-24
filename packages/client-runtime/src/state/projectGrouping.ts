@@ -208,7 +208,7 @@ export function resolveScratchProjectScopeKey(
     >
   >,
   settings: ProjectGroupingSettings = {
-    sidebarProjectGroupingMode: "repository",
+    sidebarProjectGroupingMode: "separate",
     sidebarProjectGroupingOverrides: {},
   },
 ): string | null {
