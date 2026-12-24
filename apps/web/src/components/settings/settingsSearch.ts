@@ -547,6 +547,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta folders project tree classic sidebar")],
   },
   {
+    id: "project-tabs-bar",
+    title: msg("Project tabs bar"),
+    to: "/settings/appearance",
+    searchTerms: [msg("browser tabs top bar projects hover popover navigation sidebar")],
+  },
+  {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
     to: "/settings/labs",

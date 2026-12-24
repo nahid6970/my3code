@@ -345,6 +345,34 @@ export function AppearanceSettingsPanel() {
         />
         <ThreadDetailsItemsRow />
         <SettingsRow
+          {...searchableSetting("project-tabs-bar")}
+          devicePreference
+          description={gt(
+            "Show projects as top browser-style tabs. Hover a project to peek at its threads, or click to pin the menu open.",
+          )}
+          resetAction={
+            settings.projectTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.projectTabsEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset project tabs bar to default")}
+                onClick={() =>
+                  updateSettings({
+                    projectTabsEnabled: DEFAULT_UNIFIED_SETTINGS.projectTabsEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.projectTabsEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ projectTabsEnabled: Boolean(checked) })
+              }
+              aria-label={gt("Project tabs bar")}
+            />
+          }
+        />
+        <SettingsRow
           {...searchableSetting("effort-display")}
           description={gt(
             "Show reasoning effort in the composer as its name, such as High, or as bars.",

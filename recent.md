@@ -1,5 +1,9 @@
 # Recent Handoff
 
+## 2026-12-25
+
+- **Browser-style top project tabs bar** — Added `ProjectTabsBar` (`apps/web/src/components/ProjectTabsBar.tsx` + `ProjectTabsBar.logic.ts` + `ProjectTabsBar.logic.test.ts`), enabled via `projectTabsEnabled` (default `true` in `packages/contracts/src/settings.ts`, toggleable in `Settings -> Appearance`). Renders projects across a top bar with project icon/favicon first, project name, active thread count, and running/attention dot; hovering peeks at the project's active threads in a popover, clicking pins it open until outside click / Escape / thread selection, and includes quick New Thread, Project Settings, Command Palette, PRs/Issues/Usage/Settings, and a button to switch back to the left sidebar.
+
 ## 2026-12-23
 
 - **Composer running/completed thread switcher** — Added a horizontally scrollable pill bar (`ComposerThreadSwitcher`) above the composer in `ChatView` showing other threads that are currently running or have an unseen completion, with project favicon, status indicator (pulsing dot for running, check icon for completed), tooltip, and one-click thread switching.
