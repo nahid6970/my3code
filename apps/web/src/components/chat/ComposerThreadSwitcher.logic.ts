@@ -13,7 +13,7 @@ import {
   resolveThreadLastVisitedAt,
 } from "../Sidebar.logic";
 
-export type ComposerThreadSwitcherStatus = "running" | "completed";
+export type ComposerThreadSwitcherStatus = "running" | "completed" | "failed";
 
 export type ComposerThreadSwitcherCandidate = Pick<
   SidebarThreadSummary,
@@ -74,7 +74,7 @@ export function resolveComposerThreadSwitcherStatus(
 
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
   const withVisited = { ...thread, lastVisitedAt };
-  if (hasUnseenRunFailure(withVisited)) return null;
+  if (hasUnseenRunFailure(withVisited)) return "failed";
   if (hasUnseenCompletion(withVisited)) return "completed";
 
   return null;
@@ -114,16 +114,16 @@ export function selectComposerThreadSwitcherItems<T extends ComposerThreadSwitch
     if (status === null) continue;
 
     const sortAtMs =
-      status === "completed"
-        ? firstValidTimestampMs(thread.latestRun?.completedAt, thread.updatedAt)
-        : firstValidTimestampMs(thread.updatedAt, thread.runtime?.updatedAt);
+      status === "running"
+        ? firstValidTimestampMs(thread.updatedAt, thread.runtime?.updatedAt)
+        : firstValidTimestampMs(thread.latestRun?.completedAt, thread.updatedAt);
 
     items.push({ thread, key, status, sortAtMs });
   }
 
   items.sort((left, right) => {
     if (left.status !== right.status) {
-      return left.status === "completed" ? -1 : 1;
+      return left.status === "running" ? 1 : -1;
     }
     if (left.sortAtMs !== right.sortAtMs) {
       return right.sortAtMs - left.sortAtMs;

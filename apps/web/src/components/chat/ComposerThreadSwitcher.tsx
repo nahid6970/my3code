@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { CheckCircle2Icon } from "lucide-react";
+import { AlertCircleIcon, CheckCircle2Icon } from "lucide-react";
 import { memo } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -58,10 +58,13 @@ export const ComposerThreadSwitcher = memo(function ComposerThreadSwitcher(props
     >
       {items.map((item) => {
         const project = projectByKey.get(`${item.thread.environmentId}:${item.thread.projectId}`);
-        const isCompleted = item.status === "completed";
-        const statusLabel = isCompleted
-          ? gt("Completed", { $context: "thread status" })
-          : gt("Running", { $context: "thread status" });
+        const isRunning = item.status === "running";
+        const statusLabel =
+          item.status === "failed"
+            ? gt("Failed", { $context: "thread status" })
+            : isRunning
+              ? gt("Running", { $context: "thread status" })
+              : gt("Completed", { $context: "thread status" });
         const title = item.thread.title.trim() || gt("Untitled thread");
 
         const tooltipLabel = project?.title
@@ -87,14 +90,16 @@ export const ComposerThreadSwitcher = memo(function ComposerThreadSwitcher(props
                   className={cn(
                     "group/switcher-chip inline-flex max-w-52 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs/4 font-medium transition-colors",
                     "surface-glass focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    isCompleted
+                    !isRunning
                       ? "border-success/35 text-success-foreground hover:bg-success/12"
                       : "border-border/70 text-foreground/85 hover:border-border hover:bg-accent/60 hover:text-foreground",
                   )}
                 />
               }
             >
-              {isCompleted ? (
+              {item.status === "failed" ? (
+                <AlertCircleIcon aria-hidden className="size-3 shrink-0 text-destructive" />
+              ) : item.status === "completed" ? (
                 <CheckCircle2Icon aria-hidden className="size-3 shrink-0 text-success-foreground" />
               ) : (
                 <span
