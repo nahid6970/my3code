@@ -2,10 +2,11 @@
 
 ## 2026-12-23
 
-- **Pi response recovery** — The Pi provider can optionally auto-continue after truncated or malformed response failures, including `MALFORMED_RESPONSE` and `MALFORMED_FUNCTION_CALL`. The setting is off by default; enabled retries send `continue` up to 3 times with a 500 ms delay and stop when the user interrupts.
+- **Composer running/completed thread switcher** — Added a horizontally scrollable pill bar (`ComposerThreadSwitcher`) above the composer in `ChatView` showing other threads that are currently running or have an unseen completion, with project favicon, status indicator (pulsing dot for running, check icon for completed), tooltip, and one-click thread switching.
 
 ## Latest Implementation
 
+- **Composer running/completed thread switcher** — Added `apps/web/src/components/chat/ComposerThreadSwitcher.tsx` and `ComposerThreadSwitcher.logic.ts` (with unit tests in `ComposerThreadSwitcher.logic.test.ts`), rendered right above the composer in `ChatView.tsx` (skipped when embedded). Completed threads with unseen completions sort first (newest completion first), followed by running threads (most recently updated first). Respects hidden projects, archived threads, child/delegated threads, snoozed/settled overrides, and local visit watermarks.
 - **Pi auto-continue toggles** — Added two off-by-default switches in Pi provider settings: `Auto-continue on truncated responses` (for errors such as `Incomplete JSON segment at the end`, `MALFORMED_RESPONSE`, or `MALFORMED_FUNCTION_CALL`, retrying up to 3 times at 500 ms) and `Auto-continue on temporary overload (503)` (for `503 UNAVAILABLE` / high-demand errors, retrying up to 3 times with `10s`, `20s`, `30s` backoff). Both keep the turn open, surface `Provider retry` progress, send `continue` directly to Pi, and cancel cleanly on user interrupt.
 - **Hide sidebar projects** — Project settings can hide a project and its threads from the sidebar. The sidebar settings menu has a `Show Hidden Projects` toggle, and right-clicking a project offers Hide/Unhide. The hidden-project list and toggle persist in device UI state.
 - **F2 recent thread switcher** — F2 opens a command-palette view containing only recent threads. Each row's relative timestamp uses the same latest message/open activity as its sort order. Rows use each thread project's favicon or icon; F2 on a focused sidebar row remains the existing rename action. The shortcut is configurable as `threadSwitcher.open`.
@@ -21,6 +22,8 @@
 
 ## Critical Context
 
+`ComposerThreadSwitcher` (`apps/web/src/components/chat/ComposerThreadSwitcher.tsx`) reads `useQuietThreadShells()` so streaming ticks do not churn the strip, and reuses `hasUnseenCompletion`, `resolveThreadLastVisitedAt`, `hasUnseenRunFailure`, `effectiveSnoozed`, `backgroundWorkHoldsCompletion`, and `isShownUnderParent`. It hides the currently open thread, archived threads, delegated/child threads, and hidden projects (unless `showHiddenProjects` is enabled). Uses theme tokens (`success`/`info`) and `Tooltip` from `components/ui/tooltip`.
+
 Pi's `autoContinueOnTruncatedResponse` and `autoContinueOnOverload` settings live in `packages/provider-pi/src/settings.ts` with translation entries in `apps/web/src/components/settings/ProviderSettingsForm.tsx`. Auto-continue runs inside `packages/provider-pi/src/server/adapter.ts` on `agent_settled` using the existing `prompt` (`streamingBehavior: "steer"`) and `Provider retry` turn-item UI instead of inserting a fake user message into T3's chat history.
 
 Hidden project refs and the global show-hidden toggle live in `apps/web/src/uiStateStore.ts`. Sidebar filtering covers project rows, scope options, thread rows, drafts, and search results; project settings and right-click actions update the same persisted refs. The settings icon is in `sidebar/SidebarThreadHeader.tsx`, filtering and context-menu behavior in `Sidebar.tsx`, and the project settings switch in `settings/ProjectSettingsPanel.tsx`.
@@ -29,4 +32,4 @@ The F2 thread switcher reuses the command palette's recent-thread ordering and v
 
 ## Pending Task
 
-Verify the F2 recent-thread switcher in a paired web/desktop client, including project icon layout and keyboard selection. Then walk through startup thread restore, including a deleted or unreachable saved thread.
+Run `vp run i18n:generate` in `apps/web` to add the new switcher (and existing pending) translation keys, then verify the running/completed switcher bar above the composer in a live web/desktop client (running chip pulse, completed chip check icon, clicking to switch, and horizontal scroll with multiple threads).
