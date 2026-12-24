@@ -38,13 +38,27 @@ export const PiSettings = makeProviderSettingsSchema(
         providerSettingsForm: { control: "switch" },
       }),
     ),
+    autoContinueOnOverload: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({
+        title: "Auto-continue on temporary overload (503)",
+        description:
+          'Automatically wait (10s, 20s, 30s) and send "continue" when Pi stops with a temporary overload error such as HTTP 503 UNAVAILABLE.',
+        providerSettingsForm: { control: "switch" },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
   {
-    order: ["binaryPath", "launchArgs", "autoContinueOnTruncatedResponse"],
+    order: [
+      "binaryPath",
+      "launchArgs",
+      "autoContinueOnTruncatedResponse",
+      "autoContinueOnOverload",
+    ],
   },
 );
 export type PiSettings = typeof PiSettings.Type;

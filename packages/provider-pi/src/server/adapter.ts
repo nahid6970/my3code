@@ -105,9 +105,36 @@ const PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS = 3;
 const PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY = Duration.millis(500);
 const PI_TRUNCATED_RESPONSE_ERROR_PATTERN =
   /incomplete json segment at the end|unexpected end of json input|json stream terminated|unterminated string in json|malformed_response|malformed_function_call/i;
+const PI_OVERLOAD_AUTO_CONTINUE_DELAYS_MS = [10_000, 20_000, 30_000] as const;
+const PI_OVERLOAD_ERROR_PATTERN =
+  /(?:got status:\s*UNAVAILABLE|"status"\s*:\s*"UNAVAILABLE"|"code"\s*:\s*503|\b503\b.*(?:unavailable|high demand|overloaded)|currently experiencing high demand|service unavailable|temporarily unavailable|\b529\b.*overloaded)/i;
 
-function isTruncatedPiResponseError(failure: OrchestrationV2ProviderFailure | null): boolean {
-  return failure !== null && PI_TRUNCATED_RESPONSE_ERROR_PATTERN.test(failure.message);
+function resolvePiAutoContinueConfig(
+  settings: PiSettings,
+  failure: OrchestrationV2ProviderFailure | null,
+  nextAttempt: number,
+): { readonly maxAttempts: number; readonly delay: Duration.Duration } | null {
+  if (failure === null) return null;
+  if (
+    settings.autoContinueOnTruncatedResponse &&
+    PI_TRUNCATED_RESPONSE_ERROR_PATTERN.test(failure.message)
+  ) {
+    return {
+      maxAttempts: PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS,
+      delay: PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY,
+    };
+  }
+  if (settings.autoContinueOnOverload && PI_OVERLOAD_ERROR_PATTERN.test(failure.message)) {
+    const delayMs =
+      PI_OVERLOAD_AUTO_CONTINUE_DELAYS_MS[
+        Math.min(nextAttempt - 1, PI_OVERLOAD_AUTO_CONTINUE_DELAYS_MS.length - 1)
+      ] ?? 30_000;
+    return {
+      maxAttempts: PI_OVERLOAD_AUTO_CONTINUE_DELAYS_MS.length,
+      delay: Duration.millis(delayMs),
+    };
+  }
+  return null;
 }
 
 const PiProviderCapabilitiesV2 = {
@@ -2619,23 +2646,22 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             }
             if (turn !== null) {
               const turnFailure = turn.rejectedPromptFailure ?? turn.failure;
-              if (
-                options.settings.autoContinueOnTruncatedResponse &&
+              const nextAttempt = turn.autoContinueAttempts + 1;
+              const autoContinue =
                 !turn.interrupted &&
                 event["aborted"] !== true &&
                 !closed &&
-                !stopRequested &&
-                turn.autoContinueAttempts < PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS &&
-                isTruncatedPiResponseError(turnFailure)
-              ) {
-                const attempt = turn.autoContinueAttempts + 1;
+                !stopRequested
+                  ? resolvePiAutoContinueConfig(options.settings, turnFailure, nextAttempt)
+                  : null;
+              if (autoContinue !== null && nextAttempt <= autoContinue.maxAttempts) {
                 const emittedAt = yield* DateTime.now;
                 const currentRetry = turn.activeProviderRetry;
                 const providerRetry = {
                   retry: {
-                    attempt,
-                    maxAttempts: PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_MAX_ATTEMPTS,
-                    retryDelayMs: Duration.toMillis(PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY),
+                    attempt: nextAttempt,
+                    maxAttempts: autoContinue.maxAttempts,
+                    retryDelayMs: Duration.toMillis(autoContinue.delay),
                   },
                   failure: makeProviderFailure({
                     message: turnFailure!.message,
@@ -2647,7 +2673,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                     currentRetry?.itemOrdinal ??
                     itemOrdinal(turn, `terminal-failure:${turn.providerTurn.id}`),
                 } satisfies PiProviderRetryState;
-                turn.autoContinueAttempts = attempt;
+                turn.autoContinueAttempts = nextAttempt;
                 turn.failure = null;
                 turn.nativeAborted = false;
                 turn.settleWhenIdle = false;
@@ -2655,7 +2681,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 turn.activeProviderRetry = providerRetry;
                 yield* emitProviderRetry(turn, providerRetry, "running", emittedAt);
                 const expectedTurnId = turn.providerTurn.id;
-                const retryFiber = yield* Effect.sleep(PI_TRUNCATED_RESPONSE_AUTO_CONTINUE_DELAY).pipe(
+                const retryFiber = yield* Effect.sleep(autoContinue.delay).pipe(
                   Effect.andThen(
                     sessionEventPermit.withPermits(1)(
                       Effect.gen(function* () {

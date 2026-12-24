@@ -6,7 +6,7 @@
 
 ## Latest Implementation
 
-- **Pi truncated-response auto-continue** — Added an off-by-default `Auto-continue on truncated responses` switch in Pi provider settings. When enabled and Pi stops with a truncated or malformed response error such as `Incomplete JSON segment at the end`, `MALFORMED_RESPONSE`, or `MALFORMED_FUNCTION_CALL`, the Pi adapter keeps the turn open, reports retry progress, and sends `continue` to Pi up to 3 times (500 ms delay), cancelling cleanly on user interrupt.
+- **Pi auto-continue toggles** — Added two off-by-default switches in Pi provider settings: `Auto-continue on truncated responses` (for errors such as `Incomplete JSON segment at the end`, `MALFORMED_RESPONSE`, or `MALFORMED_FUNCTION_CALL`, retrying up to 3 times at 500 ms) and `Auto-continue on temporary overload (503)` (for `503 UNAVAILABLE` / high-demand errors, retrying up to 3 times with `10s`, `20s`, `30s` backoff). Both keep the turn open, surface `Provider retry` progress, send `continue` directly to Pi, and cancel cleanly on user interrupt.
 - **Hide sidebar projects** — Project settings can hide a project and its threads from the sidebar. The sidebar settings menu has a `Show Hidden Projects` toggle, and right-clicking a project offers Hide/Unhide. The hidden-project list and toggle persist in device UI state.
 - **F2 recent thread switcher** — F2 opens a command-palette view containing only recent threads. Each row's relative timestamp uses the same latest message/open activity as its sort order. Rows use each thread project's favicon or icon; F2 on a focused sidebar row remains the existing rename action. The shortcut is configurable as `threadSwitcher.open`.
 - **Sidebar project name search** — Project groups also match each query word anywhere in the normalized displayed name, in any order and including inside underscore-separated names such as `myhome_convex` (`convex home`).
@@ -21,7 +21,7 @@
 
 ## Critical Context
 
-Pi's `autoContinueOnTruncatedResponse` setting lives in `packages/provider-pi/src/settings.ts` with translation entries in `apps/web/src/components/settings/ProviderSettingsForm.tsx`. Auto-continue runs inside `packages/provider-pi/src/server/adapter.ts` on `agent_settled` using the existing `prompt` (`streamingBehavior: "steer"`) and `Provider retry` turn-item UI instead of inserting a fake user message into T3's chat history.
+Pi's `autoContinueOnTruncatedResponse` and `autoContinueOnOverload` settings live in `packages/provider-pi/src/settings.ts` with translation entries in `apps/web/src/components/settings/ProviderSettingsForm.tsx`. Auto-continue runs inside `packages/provider-pi/src/server/adapter.ts` on `agent_settled` using the existing `prompt` (`streamingBehavior: "steer"`) and `Provider retry` turn-item UI instead of inserting a fake user message into T3's chat history.
 
 Hidden project refs and the global show-hidden toggle live in `apps/web/src/uiStateStore.ts`. Sidebar filtering covers project rows, scope options, thread rows, drafts, and search results; project settings and right-click actions update the same persisted refs. The settings icon is in `sidebar/SidebarThreadHeader.tsx`, filtering and context-menu behavior in `Sidebar.tsx`, and the project settings switch in `settings/ProjectSettingsPanel.tsx`.
 

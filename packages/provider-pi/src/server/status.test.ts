@@ -172,6 +172,7 @@ const settings = {
   binaryPath: "pi",
   launchArgs: "",
   autoContinueOnTruncatedResponse: false,
+  autoContinueOnOverload: false,
   customModels: [],
 } as const;
 

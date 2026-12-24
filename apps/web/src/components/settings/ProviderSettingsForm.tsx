@@ -228,6 +228,16 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
     ),
   ],
   [
+    "Auto-continue on temporary overload (503)",
+    msg("Auto-continue on temporary overload (503)"),
+  ],
+  [
+    'Automatically wait (10s, 20s, 30s) and send "continue" when Pi stops with a temporary overload error such as HTTP 503 UNAVAILABLE.',
+    msg(
+      'Automatically wait (10s, 20s, 30s) and send "continue" when Pi stops with a temporary overload error such as HTTP 503 UNAVAILABLE.',
+    ),
+  ],
+  [
     "Scoped to one repository, project, or workspace. Create it in that item's Bitbucket settings.",
     msg(
       "Scoped to one repository, project, or workspace. Create it in that item's Bitbucket settings.",

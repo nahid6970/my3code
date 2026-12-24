@@ -558,6 +558,7 @@ const makeAdapter = Effect.fnUntraced(function* (
   forkFake?: FakePi,
   continuationRequests?: PiAdapterV2Options["continuationRequests"],
   autoContinueOnTruncatedResponse = false,
+  autoContinueOnOverload = false,
 ) {
   const spawner =
     forkFake === undefined
@@ -578,6 +579,7 @@ const makeAdapter = Effect.fnUntraced(function* (
         binaryPath: "pi",
         launchArgs,
         autoContinueOnTruncatedResponse,
+        autoContinueOnOverload,
         customModels: [],
       },
     }).pipe(
@@ -596,6 +598,7 @@ const makeAdapter = Effect.fnUntraced(function* (
       binaryPath: "pi",
       launchArgs,
       autoContinueOnTruncatedResponse,
+      autoContinueOnOverload,
       customModels: [],
     },
     environment: {},
@@ -611,6 +614,7 @@ const openRuntime = Effect.fnUntraced(function* (
   continuationRequests?: PiAdapterV2Options["continuationRequests"],
   initialNativeThreadId?: string,
   autoContinueOnTruncatedResponse = false,
+  autoContinueOnOverload = false,
 ) {
   const adapter = yield* makeAdapter(
     fake,
@@ -618,6 +622,7 @@ const openRuntime = Effect.fnUntraced(function* (
     forkFake,
     continuationRequests,
     autoContinueOnTruncatedResponse,
+    autoContinueOnOverload,
   );
   const runtime = yield* adapter.openSession({
     threadId,
@@ -7257,6 +7262,118 @@ describe("PiAdapterV2", () => {
       const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
       assert.isTrue(terminal.type === "turn.terminal" && terminal.status === "completed");
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "auto-continues a 503 UNAVAILABLE overload error with backoff when enabled",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const { runtime, takeEvent } = yield* openRuntime(
+          fake,
+          "default",
+          THREAD_ID,
+          SESSION_ID,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          true,
+        );
+        const providerThread = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        yield* startTurn(runtime, providerThread);
+        yield* fake.takeRequest("prompt");
+
+        const overloadError =
+          'got status: UNAVAILABLE. {"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}';
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "auto_retry_start",
+          attempt: 3,
+          maxAttempts: 3,
+          delayMs: 3_000,
+          errorMessage: overloadError,
+        });
+        yield* fake.emit({
+          type: "auto_retry_end",
+          success: false,
+          attempt: 3,
+          finalError: overloadError,
+        });
+        yield* takeEvent(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "error" &&
+            event.turnItem.status === "failed",
+        );
+        yield* fake.emit({ type: "agent_settled" });
+
+        const firstRetry = yield* takeEvent(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "error" &&
+            event.turnItem.status === "running",
+        );
+        assert.isTrue(
+          firstRetry.type === "turn_item.updated" &&
+            firstRetry.turnItem.type === "error" &&
+            firstRetry.turnItem.retry?.attempt === 1 &&
+            firstRetry.turnItem.retry.maxAttempts === 3 &&
+            firstRetry.turnItem.retry.retryDelayMs === 10_000,
+        );
+
+        yield* TestClock.adjust(Duration.millis(10_000));
+        const firstContinue = yield* fake.takeRequest("prompt");
+        assert.equal(firstContinue["message"], "continue");
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            stopReason: "error",
+            errorMessage: overloadError,
+            content: [],
+          },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+
+        const secondRetry = yield* takeEvent(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "error" &&
+            event.turnItem.status === "running" &&
+            event.turnItem.retry?.attempt === 2,
+        );
+        assert.isTrue(
+          secondRetry.type === "turn_item.updated" &&
+            secondRetry.turnItem.type === "error" &&
+            secondRetry.turnItem.retry?.retryDelayMs === 20_000,
+        );
+
+        yield* TestClock.adjust(Duration.millis(20_000));
+        const secondContinue = yield* fake.takeRequest("prompt");
+        assert.equal(secondContinue["message"], "continue");
+
+        yield* fake.emit({ type: "agent_start" });
+        yield* fake.emit({
+          type: "message_update",
+          assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "recovered" },
+        });
+        yield* fake.emit({
+          type: "message_end",
+          message: { role: "assistant", stopReason: "stop", content: [] },
+        });
+        yield* fake.emit({ type: "agent_settled" });
+
+        const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
+        assert.isTrue(terminal.type === "turn.terminal" && terminal.status === "completed");
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
   it.effect(

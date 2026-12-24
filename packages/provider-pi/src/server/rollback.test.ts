@@ -196,6 +196,7 @@ it.effect.each([
         binaryPath: "pi",
         launchArgs: "",
         autoContinueOnTruncatedResponse: false,
+        autoContinueOnOverload: false,
         customModels: [],
       },
       environment: {},
