@@ -47,6 +47,10 @@ export function composerCommandKeyHandler(input: {
   readonly phase: ChatComposerProps["phase"];
   readonly canSteer: boolean;
   readonly followUpBehavior: ChatComposerProps["settings"]["followUpBehavior"];
+  readonly resumeAvailable: boolean;
+  readonly hasComposerContext: boolean;
+  readonly hasPendingProgress: boolean;
+  readonly continueSubmissionBlocked: boolean;
   readonly isSoftwareKeyboardOpen: boolean;
   readonly isLiteralPendingAnswer: boolean;
   readonly pendingUserInputs: ReadonlyArray<PendingUserInput>;
@@ -108,6 +112,10 @@ export function composerCommandKeyHandler(input: {
     phase,
     canSteer,
     followUpBehavior,
+    resumeAvailable,
+    hasComposerContext,
+    hasPendingProgress,
+    continueSubmissionBlocked,
     isSoftwareKeyboardOpen,
     isLiteralPendingAnswer,
     pendingUserInputs,
@@ -265,6 +273,39 @@ export function composerCommandKeyHandler(input: {
         onSelectComposerItem(selectedItem);
         return true;
       }
+    }
+    if (
+      key === "Enter" &&
+      submissionIntent === "foreground" &&
+      routeKind !== "draft" &&
+      phase !== "running" &&
+      phase !== "connecting" &&
+      !resumeAvailable &&
+      !hasComposerContext &&
+      !hasPendingProgress &&
+      !continueSubmissionBlocked &&
+      !isLiteralPendingAnswer &&
+      pendingUserInputs.length === 0 &&
+      promptRef.current.trim().length === 0 &&
+      composerImagesRef.current.length === 0 &&
+      composerFilesRef.current.length === 0 &&
+      composerTerminalContextsRef.current.length === 0 &&
+      composerPreviewAnnotations.length === 0 &&
+      composerReviewComments.length === 0
+    ) {
+      promptRef.current = "continue";
+      setComposerDraftPrompt(composerDraftTarget, "continue");
+      submitComposer(
+        undefined,
+        resolveComposerDispatchMode({
+          running: false,
+          alternateModifier: false,
+          activeTurnDefault: followUpBehavior,
+          canSteer,
+        }),
+        "foreground",
+      );
+      return true;
     }
     const acceptedSuggestion = promptSuggestionToAccept(promptSuggestion, promptRef.current);
     if (
