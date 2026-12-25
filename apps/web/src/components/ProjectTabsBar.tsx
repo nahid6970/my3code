@@ -1,11 +1,29 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedProjectKey, scopedThreadKey, scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  scopedProjectKey,
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import {
   deriveLogicalProjectKeyFromSettings,
+  getProjectOrderKey,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { useNavigate, useLocation } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -17,20 +35,27 @@ import {
   SearchIcon,
   SettingsIcon,
 } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { openCommandPalette } from "../commandPaletteBus";
+import { useComposerDraftStore } from "../composerDraftStore";
+import { contextMenuSourceOf } from "../contextMenuSource";
 import { isElectron } from "../env";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
+import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { shortcutLabelForCommand } from "../keybindings";
-import { cn, isMacPlatform } from "../lib/utils";
+import { cn } from "../lib/utils";
+import { readLocalApi } from "../localApi";
 import { navigateHistory, useCanNavigateHistory } from "../navigationHistory";
-import { useComposerDraftStore } from "../composerDraftStore";
-import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import {
+  getSidebarProjectSettingsKey,
+  type SidebarProjectSnapshot,
+} from "../sidebarProjectGrouping";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../state/entities";
 import { useIssuesSupported, usePullRequestsSupported } from "../state/environments";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -40,13 +65,14 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { selectProjectTabThreads } from "./ProjectTabsBar.logic";
 import { RelativeTime } from "./RelativeTime";
 import { resolveThreadStatusPill, useSnoozeWakeClock } from "./Sidebar.logic";
-import { T3Wordmark } from "./T3Wordmark";
 import { readIssueListPreferences } from "./issue/issueListPreferences";
 import { IssueGlyph } from "./issue/issuePresentation";
 import { PullRequestGlyph } from "./pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { toastManager } from "./ui/toast";
+import { T3Wordmark } from "./T3Wordmark";
 
 const HOVER_CLOSE_DELAY_MS = 160;
 const MAX_POPOVER_THREADS = 12;
@@ -61,20 +87,29 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
   const gt = useGT();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (loc) => loc.pathname });
-  const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
   const allProjectGroups = useSidebarProjectGroups();
   const projects = useProjects();
   const threads = useQuietThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const hiddenProjectRefs = useUiStateStore((store) => store.hiddenProjectRefs);
+  const setHiddenProjectRefs = useUiStateStore((store) => store.setHiddenProjectRefs);
   const showHiddenProjects = useUiStateStore((store) => store.showHiddenProjects);
+  const reorderProjects = useUiStateStore((store) => store.reorderProjects);
+  const projectOrder = useUiStateStore((store) => store.projectOrder);
   const threadSortOrder = useClientSettings((s) => s.sidebarThreadSortOrder);
+  const projectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const handleNewThread = useNewThreadHandler();
   const routeTarget = useThreadRouteTarget();
   const draftSession = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
   );
+  const { canPinProjectGroup, setProjectGroupPinned } = useProjectPin();
+  const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
+    onError: () => {
+      toastManager.add({ type: "error", title: gt("Failed to copy path") });
+    },
+  });
   const nowMinute = useNowMinute();
   const snoozeWakeClock = useSnoozeWakeClock(threads);
   const nowMinuteMs = Date.parse(nowMinute);
@@ -106,7 +141,8 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
       : null;
   const activeProject = activeProjectRef
     ? projects.find(
-        (p) => p.environmentId === activeProjectRef.environmentId && p.id === activeProjectRef.projectId,
+        (p) =>
+          p.environmentId === activeProjectRef.environmentId && p.id === activeProjectRef.projectId,
       )
     : null;
   const activeLogicalProjectKey = activeProject
@@ -117,8 +153,15 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
 
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const barRef = useRef<HTMLElement | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+  );
 
   const clearCloseTimer = () => {
     if (closeTimerRef.current !== null) {
@@ -131,7 +174,13 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       if (pinnedKey === null) return;
-      if (barRef.current && event.target instanceof Node && barRef.current.contains(event.target)) {
+      const target = event.target;
+      if (
+        barRef.current &&
+        target instanceof Node &&
+        (barRef.current.contains(target) ||
+          (target instanceof Element && target.closest("[data-project-tab-popover]") !== null))
+      ) {
         return;
       }
       setPinnedKey(null);
@@ -155,7 +204,7 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
     };
   }, [pinnedKey, hoveredKey]);
 
-  const openProjectKey = pinnedKey ?? hoveredKey;
+  const openProjectKey = isDragging ? null : (pinnedKey ?? hoveredKey);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
 
@@ -172,18 +221,157 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
     void updateClientSettings({ projectTabsEnabled: false });
   };
 
+  const openProjectSettings = (projectGroup: SidebarProjectSnapshot) => {
+    setPinnedKey(null);
+    setHoveredKey(null);
+    const projectKey = getSidebarProjectSettingsKey(
+      projectGroup,
+      projectGroupingSettings,
+      projects,
+    );
+    void navigate({
+      to: "/projects/$projectKey",
+      params: { projectKey },
+    });
+  };
+
+  const isProjectGroupHidden = (group: SidebarProjectSnapshot) =>
+    group.memberProjectRefs.some((ref) =>
+      hiddenProjectRefSet.has(`${ref.environmentId}:${ref.projectId}`),
+    );
+
+  const setProjectGroupHidden = (group: SidebarProjectSnapshot, hidden: boolean) => {
+    const groupRefs = new Set(
+      group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+    );
+    setHiddenProjectRefs(
+      hidden
+        ? [...hiddenProjectRefs, ...groupRefs]
+        : hiddenProjectRefs.filter((ref) => !groupRefs.has(ref)),
+    );
+  };
+
+  const handleProjectTabContextMenu = (
+    group: SidebarProjectSnapshot,
+    event: MouseEvent<HTMLElement>,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const api = readLocalApi();
+    if (!api) return;
+    const position = { x: event.clientX, y: event.clientY };
+    const source = contextMenuSourceOf(event.nativeEvent);
+    const summary = selectProjectTabThreads({
+      projectGroup: group,
+      threads,
+      delegatedUnderParent,
+      threadSortOrder,
+      nowIso,
+    });
+    void (async () => {
+      const clicked = await settlePromise(() =>
+        api.contextMenu.show(
+          [
+            ...(summary.defaultProject ? [{ id: "new-thread", label: gt("New thread") }] : []),
+            { id: "copy-path", label: gt("Copy path") },
+            {
+              id: isProjectGroupHidden(group) ? "unhide-project" : "hide-project",
+              label: isProjectGroupHidden(group) ? gt("Unhide project") : gt("Hide project"),
+            },
+            ...(canPinProjectGroup(group)
+              ? [
+                  group.pinned
+                    ? { id: "unpin", label: gt("Unpin project"), icon: "pin-off" }
+                    : { id: "pin", label: gt("Pin project"), icon: "pin" },
+                ]
+              : []),
+            { id: "project-settings", label: gt("Project settings"), icon: "settings" },
+          ],
+          position,
+          source,
+        ),
+      );
+      if (clicked._tag === "Failure") return;
+      switch (clicked.value) {
+        case "new-thread": {
+          if (!summary.defaultProject) return;
+          setPinnedKey(null);
+          setHoveredKey(null);
+          void handleNewThread(
+            scopeProjectRef(summary.defaultProject.environmentId, summary.defaultProject.id),
+          );
+          return;
+        }
+        case "copy-path":
+          copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+          return;
+        case "hide-project":
+          setProjectGroupHidden(group, true);
+          return;
+        case "unhide-project":
+          setProjectGroupHidden(group, false);
+          return;
+        case "pin":
+        case "unpin":
+          setProjectGroupPinned(group, clicked.value === "pin");
+          return;
+        case "project-settings":
+          openProjectSettings(group);
+          return;
+      }
+    })();
+  };
+
+  const handleDragStart = () => {
+    setIsDragging(true);
+    setHoveredKey(null);
+    setPinnedKey(null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setIsDragging(false);
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const draggedGroup = visibleProjectGroups.find((g) => g.projectKey === String(active.id));
+    const targetGroup = visibleProjectGroups.find((g) => g.projectKey === String(over.id));
+    if (!draggedGroup || !targetGroup) return;
+
+    const currentOrder =
+      projectOrder.length > 0
+        ? projectOrder
+        : visibleProjectGroups.flatMap((g) => g.memberProjects.map(getProjectOrderKey));
+    const draggedIds = draggedGroup.memberProjects.map(getProjectOrderKey);
+    const targetIds = targetGroup.memberProjects.map(getProjectOrderKey);
+    reorderProjects(currentOrder, draggedIds, targetIds);
+    if (projectSortOrder !== "manual") {
+      void updateClientSettings({ sidebarProjectSortOrder: "manual" });
+    }
+  };
+
+  const sortableProjectKeys = visibleProjectGroups.map((group) => group.projectKey);
+
   return (
-    <header
+    <footer
       ref={barRef}
       data-project-tabs-bar="true"
-      className={cn(
-        "relative z-40 flex h-12 shrink-0 items-center gap-2 border-b border-border/70 bg-sidebar/90 px-3 backdrop-blur-md surface-grain",
-        isElectron && "drag-region",
-        isMacosDesktop && "pl-(--workspace-controls-left)",
-        isElectron && "wco:pr-(--workspace-native-controls-inset)",
-      )}
+      className="relative z-40 flex h-12 shrink-0 items-center gap-2 border-t border-border/70 bg-sidebar/90 px-3 backdrop-blur-md surface-grain"
     >
       <div className="flex shrink-0 items-center gap-1">
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={gt("Switch to sidebar")}
+              onClick={handleSwitchToSidebar}
+            >
+              <PanelLeftIcon className="size-3.5" />
+            </Button>
+          }
+          label={gt("Switch to sidebar")}
+          side="top"
+        />
         <button
           type="button"
           onClick={() => void navigate({ to: "/" })}
@@ -200,87 +388,93 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
         ) : null}
       </div>
 
-      <nav
-        aria-label={gt("Projects")}
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        modifiers={[restrictToHorizontalAxis]}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setIsDragging(false)}
       >
-        {visibleProjectGroups.map((projectGroup) => {
-          const isActiveProject = activeLogicalProjectKey === projectGroup.projectKey;
-          const isPinned = pinnedKey === projectGroup.projectKey;
-          const isOpen = openProjectKey === projectGroup.projectKey;
-          const summary = selectProjectTabThreads({
-            projectGroup,
-            threads,
-            delegatedUnderParent,
-            threadSortOrder,
-            nowIso,
-          });
+        <SortableContext items={sortableProjectKeys} strategy={horizontalListSortingStrategy}>
+          <nav
+            aria-label={gt("Projects")}
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {visibleProjectGroups.map((projectGroup) => {
+              const isActiveProject = activeLogicalProjectKey === projectGroup.projectKey;
+              const isPinned = pinnedKey === projectGroup.projectKey;
+              const isOpen = openProjectKey === projectGroup.projectKey;
+              const summary = selectProjectTabThreads({
+                projectGroup,
+                threads,
+                delegatedUnderParent,
+                threadSortOrder,
+                nowIso,
+              });
 
-          return (
-            <ProjectTabItem
-              key={projectGroup.projectKey}
-              projectGroup={projectGroup}
-              summary={summary}
-              isActiveProject={isActiveProject}
-              isPinned={isPinned}
-              isOpen={isOpen}
-              activeThreadKey={activeThreadRef ? scopedThreadKey(activeThreadRef) : null}
-              onMouseEnter={() => {
-                clearCloseTimer();
-                setHoveredKey(projectGroup.projectKey);
-              }}
-              onMouseLeave={() => handleScheduleClose(projectGroup.projectKey)}
-              onClick={() => {
-                clearCloseTimer();
-                setPinnedKey((current) =>
-                  current === projectGroup.projectKey ? null : projectGroup.projectKey,
-                );
-                setHoveredKey(projectGroup.projectKey);
-              }}
-              onSelectThread={(thread) => {
-                setPinnedKey(null);
-                setHoveredKey(null);
-                void navigate({
-                  to: "/$environmentId/$threadId",
-                  params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
-                });
-              }}
-              onNewThread={() => {
-                const target = summary.defaultProject;
-                if (!target) return;
-                setPinnedKey(null);
-                setHoveredKey(null);
-                void handleNewThread(scopeProjectRef(target.environmentId, target.id));
-              }}
-              onOpenProjectSettings={() => {
-                setPinnedKey(null);
-                setHoveredKey(null);
-                void navigate({
-                  to: "/projects/$projectKey",
-                  params: { projectKey: projectGroup.projectKey },
-                });
-              }}
+              return (
+                <ProjectTabItem
+                  key={projectGroup.projectKey}
+                  projectGroup={projectGroup}
+                  summary={summary}
+                  isActiveProject={isActiveProject}
+                  isPinned={isPinned}
+                  isOpen={isOpen}
+                  activeThreadKey={activeThreadRef ? scopedThreadKey(activeThreadRef) : null}
+                  onMouseEnter={() => {
+                    if (isDragging) return;
+                    clearCloseTimer();
+                    setHoveredKey(projectGroup.projectKey);
+                  }}
+                  onMouseLeave={() => handleScheduleClose(projectGroup.projectKey)}
+                  onClick={() => {
+                    clearCloseTimer();
+                    setPinnedKey((current) =>
+                      current === projectGroup.projectKey ? null : projectGroup.projectKey,
+                    );
+                    setHoveredKey(projectGroup.projectKey);
+                  }}
+                  onContextMenu={(event) => handleProjectTabContextMenu(projectGroup, event)}
+                  onSelectThread={(thread) => {
+                    setPinnedKey(null);
+                    setHoveredKey(null);
+                    void navigate({
+                      to: "/$environmentId/$threadId",
+                      params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+                    });
+                  }}
+                  onNewThread={() => {
+                    const target = summary.defaultProject;
+                    if (!target) return;
+                    setPinnedKey(null);
+                    setHoveredKey(null);
+                    void handleNewThread(scopeProjectRef(target.environmentId, target.id));
+                  }}
+                  onOpenProjectSettings={() => openProjectSettings(projectGroup)}
+                />
+              );
+            })}
+
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt("Add project")}
+                  onClick={() => openCommandPalette({ open: "add-project" })}
+                  className="shrink-0"
+                >
+                  <FolderPlusIcon className="size-3.5" />
+                </Button>
+              }
+              label={gt("Add project")}
+              side="top"
             />
-          );
-        })}
-
-        <SharedTooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost-muted"
-              aria-label={gt("Add project")}
-              onClick={() => openCommandPalette({ open: "add-project" })}
-              className="shrink-0"
-            >
-              <FolderPlusIcon className="size-3.5" />
-            </Button>
-          }
-          label={gt("Add project")}
-          side="bottom"
-        />
-      </nav>
+          </nav>
+        </SortableContext>
+      </DndContext>
 
       <div className="flex shrink-0 items-center gap-0.5">
         <SharedTooltipTrigger
@@ -296,7 +490,7 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
             </Button>
           }
           label={gt("Command palette")}
-          side="bottom"
+          side="top"
         />
         {pullRequestsSupported ? (
           <SharedTooltipTrigger
@@ -317,7 +511,7 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
               </Button>
             }
             label={gt("Pull requests")}
-            side="bottom"
+            side="top"
           />
         ) : null}
         {issuesSupported ? (
@@ -339,7 +533,7 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
               </Button>
             }
             label={gt("Issues", { $context: "sidebar link to the list of issues" })}
-            side="bottom"
+            side="top"
           />
         ) : null}
         <SharedTooltipTrigger
@@ -355,7 +549,7 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
             </Button>
           }
           label={gt("Usage")}
-          side="bottom"
+          side="top"
         />
         <SharedTooltipTrigger
           render={
@@ -370,25 +564,10 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
             </Button>
           }
           label={gt("Settings")}
-          side="bottom"
-        />
-        <SharedTooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt("Switch to sidebar")}
-              onClick={handleSwitchToSidebar}
-            >
-              <PanelLeftIcon className="size-3.5" />
-            </Button>
-          }
-          label={gt("Switch to sidebar")}
-          side="bottom"
+          side="top"
         />
       </div>
-    </header>
+    </footer>
   );
 });
 
@@ -417,7 +596,7 @@ function TopbarHistoryButton({ direction }: { direction: "back" | "forward" }) {
         </Button>
       }
       label={shortcutLabel ? `${label} (${shortcutLabel})` : label}
-      side="bottom"
+      side="top"
     />
   );
 }
@@ -432,6 +611,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
   onMouseEnter,
   onMouseLeave,
   onClick,
+  onContextMenu,
   onSelectThread,
   onNewThread,
   onOpenProjectSettings,
@@ -445,22 +625,36 @@ const ProjectTabItem = memo(function ProjectTabItem({
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onClick: () => void;
+  onContextMenu: (event: MouseEvent<HTMLElement>) => void;
   onSelectThread: (thread: EnvironmentThreadShell) => void;
   onNewThread: () => void;
   onOpenProjectSettings: () => void;
 }) {
   const gt = useGT();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [popoverCoords, setPopoverCoords] = useState<{ left: number; top: number } | null>(null);
+  const [popoverCoords, setPopoverCoords] = useState<{ left: number; bottom: number } | null>(null);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging: isTabDragging,
+  } = useSortable({ id: projectGroup.projectKey });
 
-  // Compute viewport coordinates when opening so the popover escapes horizontal scroll overflow.
+  const sortableStyle: CSSProperties = {
+    transform: CSS.Translate.toString(transform),
+    transition,
+  };
+
+  // Compute viewport coordinates above the bottom bar so the popover opens upward.
   const updatePopoverPosition = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const maxLeft = Math.max(8, window.innerWidth - 312);
     setPopoverCoords({
       left: Math.min(Math.max(8, rect.left), maxLeft),
-      top: rect.bottom + 6,
+      bottom: Math.max(8, window.innerHeight - rect.top + 6),
     });
   };
 
@@ -479,7 +673,9 @@ const ProjectTabItem = memo(function ProjectTabItem({
 
   return (
     <div
-      className="relative shrink-0"
+      ref={setNodeRef}
+      style={sortableStyle}
+      className={cn("relative shrink-0", isTabDragging && "z-10 opacity-75")}
       data-project-tab={projectGroup.projectKey}
       data-pinned={isPinned ? "true" : "false"}
       onMouseEnter={handleMouseEnter}
@@ -488,9 +684,12 @@ const ProjectTabItem = memo(function ProjectTabItem({
       <button
         ref={triggerRef}
         type="button"
+        {...attributes}
+        {...listeners}
         aria-expanded={isOpen}
         aria-haspopup="menu"
         onClick={handleClick}
+        onContextMenu={onContextMenu}
         className={cn(
           "relative flex h-8 max-w-48 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors select-none",
           "focus-visible:outline-2 focus-visible:outline-ring",
@@ -529,7 +728,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
         <div
           role="menu"
           data-project-tab-popover={projectGroup.projectKey}
-          style={{ left: popoverCoords.left, top: popoverCoords.top }}
+          style={{ left: popoverCoords.left, bottom: popoverCoords.bottom }}
           className="fixed z-50 w-76 rounded-xl border border-border/80 bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2 px-2 py-1.5">
@@ -551,6 +750,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                       aria-label={gt("New thread in {project}", {
                         project: projectGroup.displayName,
                       })}
+                      onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => {
                         event.stopPropagation();
                         onNewThread();
@@ -560,7 +760,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                     </Button>
                   }
                   label={gt("New thread")}
-                  side="bottom"
+                  side="top"
                 />
               ) : null}
               <SharedTooltipTrigger
@@ -572,6 +772,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                     aria-label={gt("Project settings for {project}", {
                       project: projectGroup.displayName,
                     })}
+                    onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
                       onOpenProjectSettings();
@@ -581,7 +782,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                   </Button>
                 }
                 label={gt("Project settings")}
-                side="bottom"
+                side="top"
               />
             </div>
           </div>
@@ -601,6 +802,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                     key={key}
                     type="button"
                     role="menuitem"
+                    onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
                       onSelectThread(thread);
@@ -617,7 +819,10 @@ const ProjectTabItem = memo(function ProjectTabItem({
                       className={cn(
                         "size-1.5 shrink-0 rounded-full",
                         statusPill
-                          ? cn(statusPill.dotClass, statusPill.pulse && "motion-safe:animate-status-pulse")
+                          ? cn(
+                              statusPill.dotClass,
+                              statusPill.pulse && "motion-safe:animate-status-pulse",
+                            )
                           : "bg-muted-foreground/45",
                       )}
                     />
