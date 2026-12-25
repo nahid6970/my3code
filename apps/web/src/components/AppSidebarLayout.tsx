@@ -42,7 +42,7 @@ import {
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import ThreadSidebar from "./Sidebar";
-import { ProjectTabsBar } from "./ProjectTabsBar";
+import { ProjectTabsBar, ProjectTabsUtilityRail } from "./ProjectTabsBar";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
@@ -479,8 +479,11 @@ export function AppSidebarLayout({
       >
         {useTabsLayout ? (
           <>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
             <ProjectTabsBar />
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              {children}
+              <ProjectTabsUtilityRail />
+            </div>
           </>
         ) : (
           <>

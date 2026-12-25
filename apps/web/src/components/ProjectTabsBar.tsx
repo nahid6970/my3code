@@ -47,9 +47,10 @@ import { useNowMinute } from "../hooks/useNowMinute";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
+import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { shortcutLabelForCommand } from "../keybindings";
-import { cn } from "../lib/utils";
+import { cn, isMacPlatform } from "../lib/utils";
 import { readLocalApi } from "../localApi";
 import { navigateHistory, useCanNavigateHistory } from "../navigationHistory";
 import {
@@ -86,7 +87,7 @@ function resolveNowIso(nowMinuteMs: number, snoozeWakeClock: number): string {
 export const ProjectTabsBar = memo(function ProjectTabsBar() {
   const gt = useGT();
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (loc) => loc.pathname });
+  const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
   const allProjectGroups = useSidebarProjectGroups();
   const projects = useProjects();
   const threads = useQuietThreadShells();
@@ -205,8 +206,6 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
   }, [pinnedKey, hoveredKey]);
 
   const openProjectKey = isDragging ? null : (pinnedKey ?? hoveredKey);
-  const pullRequestsSupported = usePullRequestsSupported();
-  const issuesSupported = useIssuesSupported();
 
   const handleScheduleClose = (projectKey: string) => {
     clearCloseTimer();
@@ -351,10 +350,15 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
   const sortableProjectKeys = visibleProjectGroups.map((group) => group.projectKey);
 
   return (
-    <footer
+    <header
       ref={barRef}
       data-project-tabs-bar="true"
-      className="relative z-40 flex h-12 shrink-0 items-center gap-2 border-t border-border/70 bg-sidebar/90 px-3 backdrop-blur-md surface-grain"
+      className={cn(
+        "relative z-40 flex h-12 shrink-0 items-center gap-2 border-b border-border/70 bg-sidebar/90 px-3 backdrop-blur-md surface-grain",
+        isElectron && "drag-region",
+        isMacosDesktop && "pl-(--workspace-controls-left)",
+        isElectron && "wco:pr-(--workspace-native-controls-inset)",
+      )}
     >
       <div className="flex shrink-0 items-center gap-1">
         <SharedTooltipTrigger
@@ -370,7 +374,7 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
             </Button>
           }
           label={gt("Switch to sidebar")}
-          side="top"
+          side="bottom"
         />
         <button
           type="button"
@@ -470,104 +474,119 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
                 </Button>
               }
               label={gt("Add project")}
-              side="top"
+              side="bottom"
             />
           </nav>
         </SortableContext>
       </DndContext>
+    </header>
+  );
+});
 
-      <div className="flex shrink-0 items-center gap-0.5">
+/** Vertical utility buttons positioned to the right of the left conversation minimap dots. */
+export const ProjectTabsUtilityRail = memo(function ProjectTabsUtilityRail() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (loc) => loc.pathname });
+  const pullRequestsSupported = usePullRequestsSupported();
+  const issuesSupported = useIssuesSupported();
+
+  return (
+    <aside
+      data-project-tabs-utility-rail="true"
+      aria-label={gt("Workspace tools")}
+      className="pointer-events-auto fixed top-1/2 left-16 z-40 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-xl border border-border/60 bg-sidebar/75 p-1 backdrop-blur-md md:flex"
+    >
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={gt("Search threads and commands")}
+            onClick={() => openCommandPalette()}
+          >
+            <SearchIcon className="size-3.5" />
+          </Button>
+        }
+        label={gt("Command palette")}
+        side="right"
+      />
+      {pullRequestsSupported ? (
         <SharedTooltipTrigger
           render={
             <Button
               type="button"
               size="icon-sm"
-              variant="ghost"
-              aria-label={gt("Search threads and commands")}
-              onClick={() => openCommandPalette()}
+              variant={pathname === "/pull-requests" ? "secondary" : "ghost"}
+              aria-label={gt("Pull requests")}
+              onClick={() =>
+                void navigate({
+                  to: "/pull-requests",
+                  search: readPullRequestListPreferences(),
+                })
+              }
             >
-              <SearchIcon className="size-3.5" />
+              <PullRequestGlyph.pullRequest className="size-3.5" />
             </Button>
           }
-          label={gt("Command palette")}
-          side="top"
+          label={gt("Pull requests")}
+          side="right"
         />
-        {pullRequestsSupported ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={pathname === "/pull-requests" ? "secondary" : "ghost"}
-                aria-label={gt("Pull requests")}
-                onClick={() =>
-                  void navigate({
-                    to: "/pull-requests",
-                    search: readPullRequestListPreferences(),
-                  })
-                }
-              >
-                <PullRequestGlyph.pullRequest className="size-3.5" />
-              </Button>
-            }
-            label={gt("Pull requests")}
-            side="top"
-          />
-        ) : null}
-        {issuesSupported ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={pathname === "/issues" ? "secondary" : "ghost"}
-                aria-label={gt("Issues", { $context: "sidebar link to the list of issues" })}
-                onClick={() =>
-                  void navigate({
-                    to: "/issues",
-                    search: readIssueListPreferences(),
-                  })
-                }
-              >
-                <IssueGlyph.issue className="size-3.5" />
-              </Button>
-            }
-            label={gt("Issues", { $context: "sidebar link to the list of issues" })}
-            side="top"
-          />
-        ) : null}
+      ) : null}
+      {issuesSupported ? (
         <SharedTooltipTrigger
           render={
             <Button
               type="button"
               size="icon-sm"
-              variant={pathname === "/usage" ? "secondary" : "ghost"}
-              aria-label={gt("Usage")}
-              onClick={() => void navigate({ to: "/usage" })}
+              variant={pathname === "/issues" ? "secondary" : "ghost"}
+              aria-label={gt("Issues", { $context: "sidebar link to the list of issues" })}
+              onClick={() =>
+                void navigate({
+                  to: "/issues",
+                  search: readIssueListPreferences(),
+                })
+              }
             >
-              <ChartNoAxesColumnIcon className="size-3.5" />
+              <IssueGlyph.issue className="size-3.5" />
             </Button>
           }
-          label={gt("Usage")}
-          side="top"
+          label={gt("Issues", { $context: "sidebar link to the list of issues" })}
+          side="right"
         />
-        <SharedTooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant={pathname.startsWith("/settings") ? "secondary" : "ghost"}
-              aria-label={gt("Settings")}
-              onClick={() => void navigate({ to: "/settings" })}
-            >
-              <SettingsIcon className="size-3.5" />
-            </Button>
-          }
-          label={gt("Settings")}
-          side="top"
-        />
-      </div>
-    </footer>
+      ) : null}
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={pathname === "/usage" ? "secondary" : "ghost"}
+            aria-label={gt("Usage")}
+            onClick={() => void navigate({ to: "/usage" })}
+          >
+            <ChartNoAxesColumnIcon className="size-3.5" />
+          </Button>
+        }
+        label={gt("Usage")}
+        side="right"
+      />
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={pathname.startsWith("/settings") ? "secondary" : "ghost"}
+            aria-label={gt("Settings")}
+            onClick={() => void navigate({ to: "/settings" })}
+          >
+            <SettingsIcon className="size-3.5" />
+          </Button>
+        }
+        label={gt("Settings")}
+        side="right"
+      />
+    </aside>
   );
 });
 
@@ -596,7 +615,7 @@ function TopbarHistoryButton({ direction }: { direction: "back" | "forward" }) {
         </Button>
       }
       label={shortcutLabel ? `${label} (${shortcutLabel})` : label}
-      side="top"
+      side="bottom"
     />
   );
 }
@@ -632,7 +651,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
 }) {
   const gt = useGT();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [popoverCoords, setPopoverCoords] = useState<{ left: number; bottom: number } | null>(null);
+  const [popoverCoords, setPopoverCoords] = useState<{ left: number; top: number } | null>(null);
   const {
     attributes,
     listeners,
@@ -647,14 +666,14 @@ const ProjectTabItem = memo(function ProjectTabItem({
     transition,
   };
 
-  // Compute viewport coordinates above the bottom bar so the popover opens upward.
+  // Compute viewport coordinates below the top bar so the popover escapes horizontal scroll overflow.
   const updatePopoverPosition = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const maxLeft = Math.max(8, window.innerWidth - 312);
     setPopoverCoords({
       left: Math.min(Math.max(8, rect.left), maxLeft),
-      bottom: Math.max(8, window.innerHeight - rect.top + 6),
+      top: rect.bottom + 6,
     });
   };
 
@@ -728,7 +747,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
         <div
           role="menu"
           data-project-tab-popover={projectGroup.projectKey}
-          style={{ left: popoverCoords.left, bottom: popoverCoords.bottom }}
+          style={{ left: popoverCoords.left, top: popoverCoords.top }}
           className="fixed z-50 w-76 rounded-xl border border-border/80 bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2 px-2 py-1.5">
@@ -760,7 +779,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                     </Button>
                   }
                   label={gt("New thread")}
-                  side="top"
+                  side="bottom"
                 />
               ) : null}
               <SharedTooltipTrigger
@@ -782,7 +801,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
                   </Button>
                 }
                 label={gt("Project settings")}
-                side="top"
+                side="bottom"
               />
             </div>
           </div>
@@ -795,44 +814,14 @@ const ProjectTabItem = memo(function ProjectTabItem({
             ) : (
               visibleThreads.map((thread) => {
                 const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-                const isThreadActive = key === activeThreadKey;
-                const statusPill = resolveThreadStatusPill({ thread });
                 return (
-                  <button
+                  <ProjectTabThreadRow
                     key={key}
-                    type="button"
-                    role="menuitem"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelectThread(thread);
-                    }}
-                    className={cn(
-                      "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors",
-                      isThreadActive
-                        ? "bg-accent text-accent-foreground font-medium"
-                        : "text-foreground/85 hover:bg-accent/60 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        statusPill
-                          ? cn(
-                              statusPill.dotClass,
-                              statusPill.pulse && "motion-safe:animate-status-pulse",
-                            )
-                          : "bg-muted-foreground/45",
-                      )}
-                    />
-                    <span className="min-w-0 flex-1 truncate">
-                      {thread.title.trim() || gt("Untitled thread")}
-                    </span>
-                    <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-                      <RelativeTime timestamp={thread.updatedAt} />
-                    </span>
-                  </button>
+                    thread={thread}
+                    projectCwd={projectGroup.workspaceRoot}
+                    isActive={key === activeThreadKey}
+                    onSelect={() => onSelectThread(thread)}
+                  />
                 );
               })
             )}
@@ -849,5 +838,63 @@ const ProjectTabItem = memo(function ProjectTabItem({
         </div>
       ) : null}
     </div>
+  );
+});
+
+const ProjectTabThreadRow = memo(function ProjectTabThreadRow({
+  thread,
+  projectCwd,
+  isActive,
+  onSelect,
+}: {
+  thread: EnvironmentThreadShell;
+  projectCwd: string;
+  isActive: boolean;
+  onSelect: () => void;
+}) {
+  const gt = useGT();
+  const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  const { openMenu } = useThreadActionMenu({
+    threadRef,
+    projectCwd,
+    canShareWithGuest: false,
+  });
+  const statusPill = resolveThreadStatusPill({ thread });
+
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect();
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event.nativeEvent));
+      }}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors",
+        isActive
+          ? "bg-accent text-accent-foreground font-medium"
+          : "text-foreground/85 hover:bg-accent/60 hover:text-foreground",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 shrink-0 rounded-full",
+          statusPill
+            ? cn(statusPill.dotClass, statusPill.pulse && "motion-safe:animate-status-pulse")
+            : "bg-muted-foreground/45",
+        )}
+      />
+      <span className="min-w-0 flex-1 truncate">{thread.title.trim() || gt("Untitled thread")}</span>
+      <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+        <RelativeTime timestamp={thread.updatedAt} />
+      </span>
+    </button>
   );
 });
