@@ -32,7 +32,6 @@ import {
   CheckIcon,
   FolderPlusIcon,
   PanelLeftIcon,
-  PlusIcon,
   SearchIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -457,14 +456,6 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
                       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
                     });
                   }}
-                  onNewThread={() => {
-                    const target = summary.defaultProject;
-                    if (!target) return;
-                    setPinnedKey(null);
-                    setHoveredKey(null);
-                    void handleNewThread(scopeProjectRef(target.environmentId, target.id));
-                  }}
-                  onOpenProjectSettings={() => openProjectSettings(projectGroup)}
                 />
               );
             })}
@@ -641,8 +632,6 @@ const ProjectTabItem = memo(function ProjectTabItem({
   onClick,
   onContextMenu,
   onSelectThread,
-  onNewThread,
-  onOpenProjectSettings,
 }: {
   projectGroup: SidebarProjectSnapshot;
   summary: ReturnType<typeof selectProjectTabThreads>;
@@ -655,8 +644,6 @@ const ProjectTabItem = memo(function ProjectTabItem({
   onClick: () => void;
   onContextMenu: (event: MouseEvent<HTMLElement>) => void;
   onSelectThread: (thread: EnvironmentThreadShell) => void;
-  onNewThread: () => void;
-  onOpenProjectSettings: () => void;
 }) {
   const gt = useGT();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -765,60 +752,14 @@ const ProjectTabItem = memo(function ProjectTabItem({
             className="w-76 rounded-xl border border-border/80 bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md"
           >
             <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <ProjectFavicon project={projectGroup} className="size-4 shrink-0 rounded-sm" />
-              <span className="truncate text-xs font-semibold">{projectGroup.displayName}</span>
-              <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-                {summary.totalActiveCount}
-              </span>
+              <div className="flex min-w-0 items-center gap-2">
+                <ProjectFavicon project={projectGroup} className="size-4 shrink-0 rounded-sm" />
+                <span className="truncate text-xs font-semibold">{projectGroup.displayName}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+                  {summary.totalActiveCount}
+                </span>
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              {summary.defaultProject ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon-micro"
-                      variant="ghost"
-                      aria-label={gt("New thread in {project}", {
-                        project: projectGroup.displayName,
-                      })}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onNewThread();
-                      }}
-                    >
-                      <PlusIcon className="size-3.5" />
-                    </Button>
-                  }
-                  label={gt("New thread")}
-                  side="bottom"
-                />
-              ) : null}
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon-micro"
-                    variant="ghost"
-                    aria-label={gt("Project settings for {project}", {
-                      project: projectGroup.displayName,
-                    })}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpenProjectSettings();
-                    }}
-                  >
-                    <SettingsIcon className="size-3" />
-                  </Button>
-                }
-                label={gt("Project settings")}
-                side="bottom"
-              />
-            </div>
-          </div>
 
           <div className="max-h-80 overflow-y-auto py-0.5">
             {visibleThreads.length === 0 ? (

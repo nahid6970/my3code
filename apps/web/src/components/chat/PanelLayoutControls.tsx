@@ -91,7 +91,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
 
   return (
     <div
-      className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
+      className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag] [[data-project-tabs=true]_&]:h-auto [[data-project-tabs=true]_&]:flex-col"
       data-panel-layout-controls
     >
       {showThreadPanelControl ? threadPanelControl : null}
@@ -231,7 +231,7 @@ export function WorkspaceTitlebarControls(props: {
     <div
       ref={controlsRef}
       className={cn(
-        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag] [[data-project-tabs=true]_&]:top-[calc(var(--workspace-controls-top)+var(--workspace-topbar-height))]",
+        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag] [[data-project-tabs=true]_&]:top-1/2 [[data-project-tabs=true]_&]:right-3 [[data-project-tabs=true]_&]:mr-0 [[data-project-tabs=true]_&]:h-auto [[data-project-tabs=true]_&]:-translate-y-1/2 [[data-project-tabs=true]_&]:flex-col [[data-project-tabs=true]_&]:rounded-xl [[data-project-tabs=true]_&]:border [[data-project-tabs=true]_&]:border-border/60 [[data-project-tabs=true]_&]:bg-sidebar/75 [[data-project-tabs=true]_&]:p-1 [[data-project-tabs=true]_&]:backdrop-blur-md",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-workspace-titlebar-controls
@@ -247,7 +247,7 @@ export function WorkspaceTitlebarControls(props: {
               "motion-safe:transition-opacity motion-safe:duration-(--panel-animation-duration) motion-safe:ease-out",
             props.rightPanelOpen
               ? "pointer-events-auto opacity-100"
-              : "pointer-events-none absolute right-full mr-1 opacity-0",
+              : "pointer-events-none absolute right-full mr-1 opacity-0 [[data-project-tabs=true]_&]:hidden",
           )}
           inert={!props.rightPanelOpen}
         >
@@ -257,7 +257,9 @@ export function WorkspaceTitlebarControls(props: {
           />
         </span>
       ) : null}
-      <div className="pointer-events-auto flex h-full items-center">{props.children}</div>
+      <div className="pointer-events-auto flex h-full items-center [[data-project-tabs=true]_&]:h-auto [[data-project-tabs=true]_&]:flex-col">
+        {props.children}
+      </div>
     </div>
   );
 }
