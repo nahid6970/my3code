@@ -29,6 +29,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  CheckIcon,
   FolderPlusIcon,
   PanelLeftIcon,
   PlusIcon,
@@ -48,6 +49,7 @@ import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
+import { useThreadActions } from "../hooks/useThreadActions";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { shortcutLabelForCommand } from "../keybindings";
 import { cn, isMacPlatform } from "../lib/utils";
@@ -75,7 +77,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { toastManager } from "./ui/toast";
 import { T3Wordmark } from "./T3Wordmark";
 
-const HOVER_CLOSE_DELAY_MS = 160;
+const HOVER_CLOSE_DELAY_MS = 260;
 const MAX_POPOVER_THREADS = 12;
 
 function resolveNowIso(nowMinuteMs: number, snoozeWakeClock: number): string {
@@ -434,6 +436,13 @@ export const ProjectTabsBar = memo(function ProjectTabsBar() {
                   onMouseLeave={() => handleScheduleClose(projectGroup.projectKey)}
                   onClick={() => {
                     clearCloseTimer();
+                    const target = summary.defaultProject;
+                    if (target) {
+                      setPinnedKey(null);
+                      setHoveredKey(null);
+                      void handleNewThread(scopeProjectRef(target.environmentId, target.id));
+                      return;
+                    }
                     setPinnedKey((current) =>
                       current === projectGroup.projectKey ? null : projectGroup.projectKey,
                     );
@@ -495,7 +504,7 @@ export const ProjectTabsUtilityRail = memo(function ProjectTabsUtilityRail() {
     <aside
       data-project-tabs-utility-rail="true"
       aria-label={gt("Workspace tools")}
-      className="pointer-events-auto fixed top-1/2 left-16 z-40 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-xl border border-border/60 bg-sidebar/75 p-1 backdrop-blur-md md:flex"
+      className="pointer-events-auto absolute top-1/2 left-16 z-40 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-xl border border-border/60 bg-sidebar/75 p-1 backdrop-blur-md md:flex"
     >
       <SharedTooltipTrigger
         render={
@@ -666,14 +675,14 @@ const ProjectTabItem = memo(function ProjectTabItem({
     transition,
   };
 
-  // Compute viewport coordinates below the top bar so the popover escapes horizontal scroll overflow.
+  // Compute viewport coordinates directly below the tab so there is no hover gap.
   const updatePopoverPosition = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const maxLeft = Math.max(8, window.innerWidth - 312);
     setPopoverCoords({
       left: Math.min(Math.max(8, rect.left), maxLeft),
-      top: rect.bottom + 6,
+      top: rect.bottom,
     });
   };
 
@@ -745,12 +754,17 @@ const ProjectTabItem = memo(function ProjectTabItem({
 
       {isOpen && popoverCoords ? (
         <div
-          role="menu"
           data-project-tab-popover={projectGroup.projectKey}
           style={{ left: popoverCoords.left, top: popoverCoords.top }}
-          className="fixed z-50 w-76 rounded-xl border border-border/80 bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md"
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+          className="fixed z-50 pt-1.5"
         >
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+          <div
+            role="menu"
+            className="w-76 rounded-xl border border-border/80 bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md"
+          >
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5">
             <div className="flex min-w-0 items-center gap-2">
               <ProjectFavicon project={projectGroup} className="size-4 shrink-0 rounded-sm" />
               <span className="truncate text-xs font-semibold">{projectGroup.displayName}</span>
@@ -835,6 +849,7 @@ const ProjectTabItem = memo(function ProjectTabItem({
               })}
             </div>
           ) : null}
+          </div>
         </div>
       ) : null}
     </div>
@@ -859,42 +874,68 @@ const ProjectTabThreadRow = memo(function ProjectTabThreadRow({
     projectCwd,
     canShareWithGuest: false,
   });
+  const { settleThread } = useThreadActions();
   const statusPill = resolveThreadStatusPill({ thread });
+  const title = thread.title.trim() || gt("Untitled thread");
 
   return (
-    <button
-      type="button"
+    <div
       role="menuitem"
       onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect();
-      }}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
         openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event.nativeEvent));
       }}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors",
+        "group/tab-thread flex w-full items-center gap-1 rounded-lg px-2 py-1 text-xs transition-colors",
         isActive
           ? "bg-accent text-accent-foreground font-medium"
           : "text-foreground/85 hover:bg-accent/60 hover:text-foreground",
       )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "size-1.5 shrink-0 rounded-full",
-          statusPill
-            ? cn(statusPill.dotClass, statusPill.pulse && "motion-safe:animate-status-pulse")
-            : "bg-muted-foreground/45",
-        )}
-      />
-      <span className="min-w-0 flex-1 truncate">{thread.title.trim() || gt("Untitled thread")}</span>
-      <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-        <RelativeTime timestamp={thread.updatedAt} />
-      </span>
-    </button>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect();
+        }}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5 text-left"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 shrink-0 rounded-full",
+            statusPill
+              ? cn(statusPill.dotClass, statusPill.pulse && "motion-safe:animate-status-pulse")
+              : "bg-muted-foreground/45",
+          )}
+        />
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+      </button>
+      <div className="relative flex shrink-0 items-center">
+        <span className="text-2xs text-muted-foreground tabular-nums transition-opacity group-hover/tab-thread:opacity-0">
+          <RelativeTime timestamp={thread.updatedAt} />
+        </span>
+        <SharedTooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={gt("Settle thread")}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                void settleThread(threadRef);
+              }}
+              className="pointer-events-none absolute right-0 inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/tab-thread:pointer-events-auto group-hover/tab-thread:opacity-100"
+            >
+              <CheckIcon className="size-3.5" />
+            </button>
+          }
+          label={gt("Settle thread")}
+          side="top"
+        />
+      </div>
+    </div>
   );
 });
