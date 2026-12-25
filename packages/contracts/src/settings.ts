@@ -80,6 +80,14 @@ export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 
+export const ProjectTabsClickAction = Schema.Literals(["new_thread", "pin_menu"]);
+export type ProjectTabsClickAction = typeof ProjectTabsClickAction.Type;
+const DEFAULT_PROJECT_TABS_CLICK_ACTION: ProjectTabsClickAction = "new_thread";
+
+export const ProjectTabsDensity = Schema.Literals(["compact", "comfortable"]);
+export type ProjectTabsDensity = typeof ProjectTabsDensity.Type;
+const DEFAULT_PROJECT_TABS_DENSITY: ProjectTabsDensity = "comfortable";
+
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
   "repository_path",
@@ -570,6 +578,23 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   projectTabsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  projectTabsKeepOrderOnNewThread: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  projectTabsClickAction: ProjectTabsClickAction.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PROJECT_TABS_CLICK_ACTION)),
+  ),
+  projectTabsShowThreadCount: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  projectTabsShowStatusDot: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  projectTabsDensity: ProjectTabsDensity.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PROJECT_TABS_DENSITY)),
+  ),
+  projectTabsHoverDelayMs: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 500 })).pipe(
+    Schema.withDecodingDefault(Effect.succeed(0)),
+  ),
+  projectTabsMaxPopoverThreads: Schema.Int.check(Schema.isBetween({ minimum: 4, maximum: 30 })).pipe(
+    Schema.withDecodingDefault(Effect.succeed(12)),
+  ),
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),
@@ -2212,6 +2237,17 @@ export const ClientSettingsPatch = Schema.Struct({
   boringSidebarEnabled: Schema.optionalKey(Schema.Boolean),
   boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
   projectTabsEnabled: Schema.optionalKey(Schema.Boolean),
+  projectTabsKeepOrderOnNewThread: Schema.optionalKey(Schema.Boolean),
+  projectTabsClickAction: Schema.optionalKey(ProjectTabsClickAction),
+  projectTabsShowThreadCount: Schema.optionalKey(Schema.Boolean),
+  projectTabsShowStatusDot: Schema.optionalKey(Schema.Boolean),
+  projectTabsDensity: Schema.optionalKey(ProjectTabsDensity),
+  projectTabsHoverDelayMs: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 500 })),
+  ),
+  projectTabsMaxPopoverThreads: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 4, maximum: 30 })),
+  ),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
   screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
   screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),

@@ -14,6 +14,51 @@ export interface ProjectTabThreadsSummary {
   readonly defaultProject: EnvironmentProject | null;
 }
 
+/** Pinned projects always come first; optionally freezes order by ignoring sort changes while active. */
+export function orderProjectTabGroups<TGroup extends { readonly projectKey: string; readonly pinned: boolean }>(
+  groups: readonly TGroup[],
+): TGroup[] {
+  return [...groups.filter((g) => g.pinned), ...groups.filter((g) => !g.pinned)];
+}
+
+/**
+ * Computes how many leading items fit inside `availableWidth` without clipping any tab,
+ * reserving `overflowTriggerWidth` whenever at least one item overflows.
+ */
+export function computeVisibleProjectTabCount(input: {
+  readonly itemWidths: readonly number[];
+  readonly availableWidth: number;
+  readonly gap: number;
+  readonly addButtonWidth: number;
+  readonly overflowTriggerWidth: number;
+}): number {
+  const { itemWidths, availableWidth, gap, addButtonWidth, overflowTriggerWidth } = input;
+  if (itemWidths.length === 0) return 0;
+
+  let usedWithAll = addButtonWidth;
+  for (let i = 0; i < itemWidths.length; i += 1) {
+    usedWithAll += (itemWidths[i] ?? 0) + gap;
+  }
+  if (usedWithAll <= availableWidth) {
+    return itemWidths.length;
+  }
+
+  // Reserve room for both the overflow button and the add button so neither is clipped.
+  const budget = Math.max(0, availableWidth - overflowTriggerWidth - addButtonWidth - gap);
+  let used = 0;
+  let visible = 0;
+  for (let i = 0; i < itemWidths.length; i += 1) {
+    const width = itemWidths[i] ?? 0;
+    const nextUsed = i === 0 ? width : used + gap + width;
+    if (nextUsed > budget) {
+      break;
+    }
+    used = nextUsed;
+    visible += 1;
+  }
+  return visible;
+}
+
 export function selectProjectTabThreads(input: {
   readonly projectGroup: SidebarProjectSnapshot;
   readonly threads: readonly EnvironmentThreadShell[];

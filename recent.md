@@ -2,7 +2,7 @@
 
 ## 2026-12-25
 
-- **Browser-style top project tabs bar** — Added `ProjectTabsBar` (`apps/web/src/components/ProjectTabsBar.tsx` + `ProjectTabsBar.logic.ts` + `ProjectTabsBar.logic.test.ts`), enabled via `projectTabsEnabled` (default `true` in `packages/contracts/src/settings.ts`, toggleable in `Settings -> Appearance`). Renders projects across a top bar with project icon/favicon first, project name, active thread count, and running/attention dot; hovering peeks at the project's active threads in a popover, clicking pins it open until outside click / Escape / thread selection, and includes quick New Thread, Project Settings, Command Palette, PRs/Issues/Usage/Settings, and a button to switch back to the left sidebar.
+- **Browser-style top project tabs bar** — Added `ProjectTabsBar` (`apps/web/src/components/ProjectTabsBar.tsx` + `ProjectTabsBar.logic.ts` + `ProjectTabsBar.logic.test.ts`), enabled via `projectTabsEnabled` (default `true` in `packages/contracts/src/settings.ts`). Includes a dedicated **Project tabs bar** section in `Settings -> Appearance` to toggle the bar and customize click action, tab density, thread count, status dot, hover delay, max popover threads, and keeping tab order on new thread. Pinned projects now sort first with a pin icon, overflowing projects move cleanly into a `+N` edge button before window controls without half-clipped tabs, and hovering an overflow project opens its thread popover.
 
 ## 2026-12-23
 

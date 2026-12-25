@@ -1,6 +1,10 @@
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages } from "gt-react";
+import type {
+  ProjectTabsClickAction,
+  ProjectTabsDensity,
+} from "@t3tools/contracts/settings";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
   DEFAULT_UNIFIED_SETTINGS,
@@ -345,34 +349,6 @@ export function AppearanceSettingsPanel() {
         />
         <ThreadDetailsItemsRow />
         <SettingsRow
-          {...searchableSetting("project-tabs-bar")}
-          devicePreference
-          description={gt(
-            "Show projects as top browser-style tabs. Hover a project to peek at its threads, or click to pin the menu open.",
-          )}
-          resetAction={
-            settings.projectTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.projectTabsEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt("Reset project tabs bar to default")}
-                onClick={() =>
-                  updateSettings({
-                    projectTabsEnabled: DEFAULT_UNIFIED_SETTINGS.projectTabsEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.projectTabsEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ projectTabsEnabled: Boolean(checked) })
-              }
-              aria-label={gt("Project tabs bar")}
-            />
-          }
-        />
-        <SettingsRow
           {...searchableSetting("effort-display")}
           description={gt(
             "Show reasoning effort in the composer as its name, such as High, or as bars.",
@@ -572,7 +548,328 @@ export function AppearanceSettingsPanel() {
         </AdvancedSettings>
       </SettingsSection>
 
+      <ProjectTabsSettingsSection />
+
       <TypographySection />
     </SettingsPageContainer>
+  );
+}
+
+const PROJECT_TABS_CLICK_ACTION_LABELS: Record<ProjectTabsClickAction, string> = {
+  new_thread: msg("Start new thread"),
+  pin_menu: msg("Pin thread menu"),
+};
+
+const PROJECT_TABS_DENSITY_LABELS: Record<ProjectTabsDensity, string> = {
+  comfortable: msg("Comfortable"),
+  compact: msg("Compact"),
+};
+
+function ProjectTabsSettingsSection() {
+  const gt = useGT();
+  const m = useMessages();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const searchableSetting = useSearchableSetting();
+
+  return (
+    <SettingsSection title={gt("Project tabs bar")}>
+      <SettingsRow
+        {...searchableSetting("project-tabs-bar")}
+        devicePreference
+        description={gt(
+          "Show projects as top browser-style tabs instead of the left sidebar. Hover a tab to peek at its threads.",
+        )}
+        resetAction={
+          settings.projectTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.projectTabsEnabled ? (
+            <SettingResetButton
+              ariaLabel={gt("Reset project tabs bar to default")}
+              onClick={() =>
+                updateSettings({
+                  projectTabsEnabled: DEFAULT_UNIFIED_SETTINGS.projectTabsEnabled,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={settings.projectTabsEnabled}
+            onCheckedChange={(checked) => updateSettings({ projectTabsEnabled: Boolean(checked) })}
+            aria-label={gt("Project tabs bar")}
+          />
+        }
+      />
+
+      {settings.projectTabsEnabled ? (
+        <>
+          <SettingsRow
+            {...searchableSetting("project-tabs-keep-order-on-new-thread")}
+            devicePreference
+            description={gt(
+              "Keep tabs in place when starting a new thread instead of moving the project to the front.",
+            )}
+            resetAction={
+              settings.projectTabsKeepOrderOnNewThread !==
+              DEFAULT_UNIFIED_SETTINGS.projectTabsKeepOrderOnNewThread ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset keep tab order on new thread to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsKeepOrderOnNewThread:
+                        DEFAULT_UNIFIED_SETTINGS.projectTabsKeepOrderOnNewThread,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.projectTabsKeepOrderOnNewThread}
+                onCheckedChange={(checked) =>
+                  updateSettings({ projectTabsKeepOrderOnNewThread: Boolean(checked) })
+                }
+                aria-label={gt("Keep tab order on new thread")}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("project-tabs-click-action")}
+            devicePreference
+            description={gt("Choose what happens when you click a project tab.")}
+            resetAction={
+              settings.projectTabsClickAction !==
+              DEFAULT_UNIFIED_SETTINGS.projectTabsClickAction ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset tab click action to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsClickAction: DEFAULT_UNIFIED_SETTINGS.projectTabsClickAction,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-44">
+                <Select
+                  value={settings.projectTabsClickAction}
+                  onValueChange={(value) => {
+                    if (value === "new_thread" || value === "pin_menu") {
+                      updateSettings({ projectTabsClickAction: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt("Tab click action")}
+                  >
+                    <SelectValue>
+                      {m(PROJECT_TABS_CLICK_ACTION_LABELS[settings.projectTabsClickAction])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="new_thread">
+                      {m(PROJECT_TABS_CLICK_ACTION_LABELS.new_thread)}
+                    </SelectItem>
+                    <SelectItem value="pin_menu">
+                      {m(PROJECT_TABS_CLICK_ACTION_LABELS.pin_menu)}
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("project-tabs-density")}
+            devicePreference
+            description={gt("Adjust the height and padding of the top project tabs bar.")}
+            resetAction={
+              settings.projectTabsDensity !== DEFAULT_UNIFIED_SETTINGS.projectTabsDensity ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset tab bar density to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsDensity: DEFAULT_UNIFIED_SETTINGS.projectTabsDensity,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={settings.projectTabsDensity}
+                  onValueChange={(value) => {
+                    if (value === "comfortable" || value === "compact") {
+                      updateSettings({ projectTabsDensity: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt("Tab bar density")}
+                  >
+                    <SelectValue>
+                      {m(PROJECT_TABS_DENSITY_LABELS[settings.projectTabsDensity])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="comfortable">
+                      {m(PROJECT_TABS_DENSITY_LABELS.comfortable)}
+                    </SelectItem>
+                    <SelectItem value="compact">
+                      {m(PROJECT_TABS_DENSITY_LABELS.compact)}
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("project-tabs-show-thread-count")}
+            devicePreference
+            description={gt("Display the number of active threads on each project tab.")}
+            resetAction={
+              settings.projectTabsShowThreadCount !==
+              DEFAULT_UNIFIED_SETTINGS.projectTabsShowThreadCount ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset show thread count to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsShowThreadCount:
+                        DEFAULT_UNIFIED_SETTINGS.projectTabsShowThreadCount,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.projectTabsShowThreadCount}
+                onCheckedChange={(checked) =>
+                  updateSettings({ projectTabsShowThreadCount: Boolean(checked) })
+                }
+                aria-label={gt("Show thread count")}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("project-tabs-show-status-dot")}
+            devicePreference
+            description={gt(
+              "Display a running or needs-attention dot on project tabs with active work.",
+            )}
+            resetAction={
+              settings.projectTabsShowStatusDot !==
+              DEFAULT_UNIFIED_SETTINGS.projectTabsShowStatusDot ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset show status dot to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsShowStatusDot: DEFAULT_UNIFIED_SETTINGS.projectTabsShowStatusDot,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.projectTabsShowStatusDot}
+                onCheckedChange={(checked) =>
+                  updateSettings({ projectTabsShowStatusDot: Boolean(checked) })
+                }
+                aria-label={gt("Show status dot")}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("project-tabs-hover-delay")}
+            devicePreference
+            description={gt("Delay in milliseconds before hovering a tab opens its thread list.")}
+            resetAction={
+              settings.projectTabsHoverDelayMs !==
+              DEFAULT_UNIFIED_SETTINGS.projectTabsHoverDelayMs ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset hover delay to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsHoverDelayMs: DEFAULT_UNIFIED_SETTINGS.projectTabsHoverDelayMs,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output className="min-w-14 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground">
+                  {settings.projectTabsHoverDelayMs} ms
+                </output>
+                <input
+                  aria-label={gt("Hover delay")}
+                  className="settings-slider min-w-0 flex-1"
+                  max={500}
+                  min={0}
+                  step={50}
+                  type="range"
+                  value={settings.projectTabsHoverDelayMs}
+                  onChange={(event) => {
+                    const value = Number(event.currentTarget.value);
+                    if (Number.isInteger(value) && value >= 0 && value <= 500) {
+                      updateSettings({ projectTabsHoverDelayMs: value });
+                    }
+                  }}
+                />
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("project-tabs-max-popover-threads")}
+            devicePreference
+            description={gt(
+              "Maximum number of active threads shown inside a project tab's popover.",
+            )}
+            resetAction={
+              settings.projectTabsMaxPopoverThreads !==
+              DEFAULT_UNIFIED_SETTINGS.projectTabsMaxPopoverThreads ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset maximum popover threads to default")}
+                  onClick={() =>
+                    updateSettings({
+                      projectTabsMaxPopoverThreads:
+                        DEFAULT_UNIFIED_SETTINGS.projectTabsMaxPopoverThreads,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output className="min-w-10 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground">
+                  {settings.projectTabsMaxPopoverThreads}
+                </output>
+                <input
+                  aria-label={gt("Maximum popover threads")}
+                  className="settings-slider min-w-0 flex-1"
+                  max={30}
+                  min={4}
+                  step={1}
+                  type="range"
+                  value={settings.projectTabsMaxPopoverThreads}
+                  onChange={(event) => {
+                    const value = Number(event.currentTarget.value);
+                    if (Number.isInteger(value) && value >= 4 && value <= 30) {
+                      updateSettings({ projectTabsMaxPopoverThreads: value });
+                    }
+                  }}
+                />
+              </div>
+            }
+          />
+        </>
+      ) : null}
+    </SettingsSection>
   );
 }

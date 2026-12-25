@@ -2,7 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
-import { selectProjectTabThreads } from "./ProjectTabsBar.logic";
+import {
+  computeVisibleProjectTabCount,
+  orderProjectTabGroups,
+  selectProjectTabThreads,
+} from "./ProjectTabsBar.logic";
 
 function makeProjectSnapshot(projectId: string, title: string): SidebarProjectSnapshot {
   const envId = EnvironmentId.make("env-1");
@@ -147,5 +151,58 @@ describe("selectProjectTabThreads", () => {
     expect(result.workingCount).toBe(1);
     expect(result.attentionCount).toBe(1);
     expect(result.totalActiveCount).toBe(2);
+  });
+});
+
+describe("orderProjectTabGroups", () => {
+  it("places pinned projects first while preserving relative order", () => {
+    const groups = [
+      { projectKey: "a", pinned: false },
+      { projectKey: "b", pinned: true },
+      { projectKey: "c", pinned: false },
+      { projectKey: "d", pinned: true },
+    ];
+    expect(orderProjectTabGroups(groups).map((g) => g.projectKey)).toEqual(["b", "d", "a", "c"]);
+  });
+});
+
+describe("computeVisibleProjectTabCount", () => {
+  it("shows every tab when all tabs and add button fit", () => {
+    expect(
+      computeVisibleProjectTabCount({
+        itemWidths: [100, 100, 100],
+        availableWidth: 400,
+        gap: 4,
+        addButtonWidth: 32,
+        overflowTriggerWidth: 48,
+      }),
+    ).toBe(3);
+  });
+
+  it("drops trailing tabs so none render half-clipped when overflowing", () => {
+    // Total with all 4 tabs: 4*(100+4)+32 = 448 > 320.
+    // Budget with overflow + add: 320 - 48 - 32 - 4 = 236.
+    // 2 tabs = 100 + 4 + 100 = 204 <= 236; 3rd tab would be 308 > 236.
+    expect(
+      computeVisibleProjectTabCount({
+        itemWidths: [100, 100, 100, 100],
+        availableWidth: 320,
+        gap: 4,
+        addButtonWidth: 32,
+        overflowTriggerWidth: 48,
+      }),
+    ).toBe(2);
+  });
+
+  it("returns 0 when empty", () => {
+    expect(
+      computeVisibleProjectTabCount({
+        itemWidths: [],
+        availableWidth: 400,
+        gap: 4,
+        addButtonWidth: 32,
+        overflowTriggerWidth: 48,
+      }),
+    ).toBe(0);
   });
 });
